@@ -114,7 +114,10 @@ body {
 
 /* Screens */
 .screen {
-  animation: screenReveal 0.24s steps(4) both;
+  /* `backwards` y no `both`: con `both` el transform final se queda aplicado
+     para siempre y crea un contexto de apilamiento que atrapa el z-index de
+     .code-editor por debajo del overlay CRT. */
+  animation: screenReveal 0.24s steps(4) backwards;
 }
 
 @keyframes screenReveal {
@@ -225,10 +228,133 @@ body {
 }
 
 /* World Screen */
+/* El mapa ocupa exactamente el alto visible y las zonas se reparten el hueco
+   que sobra. Es min-height (no height): si algo no cupiera, la página crece y
+   hace scroll en vez de recortar contenido.
+   Base = móvil/tablet: un panel cada vez, con pestañas. Las dos columnas
+   llegan en el media query de escritorio, más abajo. */
+#root:has(> .world-screen) {
+  max-width: 1440px;
+  padding: 0.75rem;
+}
+
 .world-screen {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 0.75rem;
+  min-height: calc(100vh - 1.5rem);
+  min-height: calc(100dvh - 1.5rem);
+}
+
+.world-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.world-hud {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.world-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.world-tab {
+  font-family: var(--font-pixel);
+  font-size: 0.65rem;
+  line-height: 1.5;
+  min-height: 44px;
+  padding: 0.4rem;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 2px solid var(--frame-hi);
+  cursor: pointer;
+}
+
+.world-tab[aria-pressed='true'] {
+  background: var(--bg-raised);
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.world-body {
+  flex: 1;
+  display: grid;
+}
+
+.world-screen[data-view='zones'] .world-side,
+.world-screen[data-view='progress'] .zones-grid {
+  display: none;
+}
+
+.world-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* Dentro del mapa los paneles secundarios van compactos. */
+.world-side > * {
+  padding: 0.7rem;
+}
+
+.world-side .inventory-title {
+  margin-bottom: 0.4rem;
+}
+
+.world-side .grimoire-list {
+  gap: 0.5rem;
+  margin-top: 0;
+}
+
+.world-side .grimoire-item {
+  padding: 0.4rem 0.6rem;
+}
+
+.world-side .grimoire-name {
+  font-size: 0.65rem;
+}
+
+.world-side .grimoire-desc {
+  line-height: 1.1;
+}
+
+.world-side .grimoire-requirement {
+  margin-top: 0.1rem;
+}
+
+.world-side .mastery-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem 1rem;
+}
+
+.world-side .mastery-row {
+  grid-template-columns: 7.6rem 1fr 0.8rem;
+  gap: 0.35rem;
+}
+
+.world-side .inventory-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+}
+
+.world-side .inventory-item {
+  padding: 0.05rem 0.4rem;
+  font-size: 0.95rem;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .world-title {
@@ -432,7 +558,7 @@ body {
 }
 
 .grimoire-locked {
-  opacity: 0.6;
+  opacity: 0.8;
 }
 
 .grimoire-icon {
@@ -482,20 +608,24 @@ body {
 /* Zones Grid */
 .zones-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 1rem;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 0.75rem;
 }
 
 .zone-card {
   background: var(--bg-card);
-  padding: 1.5rem 1rem;
+  padding: 0.6rem;
+  min-width: 0;
   cursor: pointer;
   transition: transform 0.05s steps(1), border-color 0.1s steps(2), box-shadow 0.05s steps(1);
   text-align: center;
   color: var(--text-primary);
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
 }
 
 .zone-card:hover {
@@ -539,7 +669,6 @@ body {
   font-family: var(--font-retro);
   font-size: 0.95rem;
   color: var(--text-secondary);
-  margin-top: auto;
 }
 
 /* Concept Box */
@@ -1095,11 +1224,289 @@ body {
 
 /* Responsive */
 @media (max-width: 500px) {
-  .zones-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
   .title-heading {
     font-size: 1.3rem;
+  }
+}
+
+/* --- Mapa del mundo --- */
+
+/* Móvil: cabecera y marcadores apretados para dejar el alto a las zonas. */
+@media (max-width: 599px) {
+  .world-title {
+    font-size: 0.8rem;
+  }
+
+  .world-screen .settings-toggle {
+    flex-wrap: nowrap;
+  }
+
+  .world-screen .settings-btn {
+    font-size: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .world-screen .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 0.4rem;
+  }
+
+  .world-screen .stat {
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.4rem 0.2rem;
+    font-family: var(--font-retro);
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
+  .world-screen .stat-icon {
+    font-size: 0.85rem;
+  }
+
+  .world-screen .xp-bar-container {
+    padding: 0.3rem 0.6rem;
+  }
+
+  .zone-icon {
+    font-size: 1.6rem;
+    width: 2.7rem;
+    height: 2.7rem;
+  }
+
+  .zone-name {
+    font-size: 0.6rem;
+  }
+
+  .world-side .mastery-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Poco alto: lo primero que sobra es la descripción de la zona. */
+@media (max-width: 599px) and (max-height: 780px), (max-height: 480px) {
+  .zone-desc {
+    display: none;
+  }
+}
+
+/* Móviles muy pequeños (tipo iPhone SE de 1.ª generación). */
+@media (max-width: 599px) and (max-height: 600px) {
+  .world-screen {
+    gap: 0.45rem;
+  }
+
+  .world-hud {
+    gap: 0.4rem;
+  }
+
+  .world-screen .stat {
+    font-size: 0.9rem;
+    padding: 0.2rem 0.1rem;
+  }
+
+  .zones-grid {
+    gap: 0.5rem;
+  }
+
+  .zone-card {
+    padding: 0.3rem;
+    gap: 0.15rem;
+  }
+
+  .zone-icon {
+    font-size: 1.1rem;
+    width: 1.9rem;
+    height: 1.9rem;
+  }
+
+  .zone-name {
+    font-size: 0.5rem;
+  }
+}
+
+/* Tablet y móvil apaisado: 3 zonas por fila, marcadores en una línea. */
+@media (min-width: 600px) {
+  .zones-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .world-side .grimoire-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Móvil apaisado: todo el marco en dos filas finas. */
+@media (min-width: 600px) and (max-height: 480px) {
+  .world-screen {
+    gap: 0.45rem;
+  }
+
+  .world-title {
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .world-screen .settings-btn {
+    font-size: 0.5rem;
+    padding: 0.35rem 0.5rem;
+  }
+
+  .world-hud {
+    flex-direction: row;
+  }
+
+  .world-screen .stats-bar {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+  }
+
+  .world-screen .stat {
+    padding: 0.2rem 0.4rem;
+    font-family: var(--font-retro);
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
+  .world-screen .stat-icon {
+    font-size: 0.85rem;
+  }
+
+  .world-screen .xp-bar-container {
+    flex: 1;
+    padding: 0.2rem 0.6rem;
+  }
+
+  .world-screen .xp-bar-label {
+    display: none;
+  }
+
+  .zone-card {
+    padding: 0.35rem;
+    gap: 0.2rem;
+  }
+
+  .zone-icon {
+    font-size: 1.2rem;
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .zone-name {
+    font-size: 0.55rem;
+  }
+}
+
+/* Escritorio: zonas a la izquierda, progreso a la derecha, sin pestañas. */
+@media (min-width: 1000px) and (min-height: 560px) {
+  #root:has(> .world-screen) {
+    padding: 1rem 1.5rem;
+  }
+
+  .world-screen {
+    gap: 1rem;
+    min-height: calc(100vh - 2rem);
+    min-height: calc(100dvh - 2rem);
+  }
+
+  .world-hud {
+    flex-direction: row;
+    gap: 1rem;
+  }
+
+  .world-screen .xp-bar-container {
+    flex: 1;
+    padding: 0.4rem 1rem;
+  }
+
+  .world-tabs {
+    display: none;
+  }
+
+  .world-body {
+    grid-template-columns: minmax(0, 1fr) clamp(350px, 32vw, 460px);
+    gap: 1rem;
+  }
+
+  .world-screen[data-view] .zones-grid {
+    display: grid;
+  }
+
+  /* height 0 + min-height 100%: el panel ocupa el alto de las zonas pero no
+     puede estirarlo. Si el progreso no cupiera, se desplaza por dentro y las
+     zonas siguen siempre a la vista. El padding deja sitio a la sombra. */
+  .world-screen[data-view] .world-side {
+    display: flex;
+    height: 0;
+    min-height: 100%;
+    overflow-y: auto;
+    padding: 0 4px 4px 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--frame-hi) var(--bg-secondary);
+  }
+
+  .world-side > * {
+    flex-shrink: 0;
+  }
+
+  .world-side .grimoire-list {
+    display: flex;
+  }
+}
+
+/* Pantallas altas: iconos y textos crecen con el hueco disponible. */
+@media (min-width: 600px) and (min-height: 820px) {
+  .zone-card {
+    padding: 1rem;
+    gap: 0.8rem;
+  }
+
+  .zone-icon {
+    font-size: 3.4rem;
+    width: 5.4rem;
+    height: 5.4rem;
+  }
+
+  .zone-desc {
+    font-size: 1.15rem;
+  }
+}
+
+/* Escritorio bajo (portátiles): el panel lateral se ajusta un punto más. */
+@media (min-width: 1000px) and (min-height: 560px) and (max-height: 819px) {
+  .world-screen {
+    gap: 0.7rem;
+  }
+
+  .world-body {
+    grid-template-columns: minmax(0, 1fr) clamp(400px, 37vw, 520px);
+  }
+
+  .world-side {
+    gap: 0.5rem;
+  }
+
+  .world-side > * {
+    padding: 0.5rem 0.7rem;
+  }
+
+  .world-side .inventory-title {
+    margin-bottom: 0.2rem;
+    line-height: 1.4;
+  }
+
+  .world-side .grimoire-list {
+    gap: 0.35rem;
+  }
+
+  .world-side .grimoire-item {
+    padding: 0.25rem 0.5rem;
+  }
+
+  .world-side .grimoire-desc {
+    font-size: 0.95rem;
+    line-height: 1;
   }
 }

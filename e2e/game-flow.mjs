@@ -3,6 +3,7 @@
 // "Bosque de la Lógica" uno a uno, escribiendo código en el editor
 // CodeMirror) -> results -> world, y verifica que el progreso del jugador
 // persiste en localStorage y sobrevive a un refresh.
+/* global document, innerHeight, innerWidth -- solo dentro de page.evaluate (corre en el navegador) */
 import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
@@ -70,6 +71,42 @@ try {
   await page.waitForSelector('.title-screen');
   await page.click('.title-screen .btn-primary');
   await page.waitForSelector('.world-screen');
+
+  // El mapa debe enseñar las 6 zonas enteras, sin scroll, en cualquier
+  // dispositivo. En pantallas sin sitio para dos columnas, el progreso está
+  // tras una pestaña.
+  const originalViewport = page.viewportSize();
+  for (const [width, height, hasTabs] of [
+    [1920, 918, false],
+    [1366, 641, false],
+    [1024, 768, false],
+    [768, 1024, true],
+    [390, 664, true],
+    [844, 390, true],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const fit = await page.evaluate(() => ({
+      visible: [...document.querySelectorAll('.zone-card')].filter((card) => {
+        const r = card.getBoundingClientRect();
+        return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+      }).length,
+      total: document.querySelectorAll('.zone-card').length,
+      scroll: document.documentElement.scrollHeight - innerHeight,
+    }));
+    assert(fit.visible === fit.total, `${width}x${height}: ${fit.visible}/${fit.total} zonas visibles`);
+    assert(fit.scroll <= 0, `${width}x${height}: el mapa no hace scroll (sobran ${fit.scroll}px)`);
+
+    const progressTab = page.locator('.world-tab', { hasText: 'Progreso' });
+    assert((await progressTab.isVisible()) === hasTabs, `${width}x${height}: pestañas visibles = ${hasTabs}`);
+    if (hasTabs) {
+      await progressTab.click();
+      assert(await page.locator('.grimoire-section').isVisible(), 'la pestaña Progreso enseña el Grimorio');
+      await page.locator('.world-tab', { hasText: 'Zonas' }).click();
+    } else {
+      assert(await page.locator('.grimoire-section').isVisible(), 'en escritorio el Grimorio está a la vista');
+    }
+  }
+  await page.setViewportSize(originalViewport);
 
   // Activa y desactiva el toggle de sonido (Paso 4 del rediseño retro): el
   // AudioContext real del navegador headless debe crearse/sonar sin romper
