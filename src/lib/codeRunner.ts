@@ -4,6 +4,7 @@ import type {
   SandboxRequest,
   SandboxResult,
 } from '../types/challenge';
+import { encodeTestCases } from './transfer';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -87,7 +88,7 @@ export function runChallenge(
     worker.postMessage({
       code,
       functionName: challenge.functionName,
-      testCases: challenge.testCases,
+      testCases: encodeTestCases(challenge.testCases),
     });
   });
 }

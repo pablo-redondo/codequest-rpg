@@ -1,10 +1,24 @@
 import { useEffect } from 'react';
 import { useGameStore, useCurrentZone } from '../store/gameStore';
-import { getLootItem } from '../utils/loot';
+import { atmosphereOf, atmosphereVars } from '../data/atmospheres';
+import { CONCEPT_META } from '../data/spells';
 import { playClick, playVictory } from '../lib/sfx';
+import { withTransition } from '../lib/transition';
+import { Diorama } from '../art/Diorama';
+import { Creature } from '../art/Creature';
+import { Icon } from './Icon';
+import { Sky } from './Sky';
+import { ZoneName } from './ZoneName';
+
+const CONFETTI = Array.from({ length: 18 }, (_, i) => ({
+  '--x': `${(i * 37) % 100}%`,
+  '--delay': `${((i * 7) % 18) * 0.09}s`,
+  '--size': `${14 + ((i * 5) % 4) * 6}px`,
+  '--hue': ['#ff4d6a', '#ffd23f', '#4dc7f5', '#ffffff', '#8a4fe0'][i % 5],
+}));
 
 export function ResultsScreen() {
-  const currentZone = useCurrentZone();
+  const zone = useCurrentZone();
   const session = useGameStore((state) => state.session);
   const gold = useGameStore((state) => state.player.gold);
   const goToWorld = useGameStore((state) => state.goToWorld);
@@ -15,62 +29,62 @@ export function ResultsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- suena una sola vez al entrar a resultados, no en cada cambio de soundEnabled
   }, []);
 
-  const totalChallenges = currentZone ? currentZone.challenges.length : 0;
-  const accuracy = totalChallenges > 0 ? Math.round((session.sessionCorrect / totalChallenges) * 100) : 0;
-  const lootItem = currentZone ? getLootItem(currentZone) : null;
+  if (!zone) return null;
 
   return (
-    <div className="screen results-screen">
-      <h2 className="results-title">🏆 Zona Completada</h2>
-      {currentZone && (
-        <p className="results-zone">{currentZone.icon} {currentZone.name}</p>
-      )}
-
-      <div className="results-grid">
-        <div className="result-card">
-          <div className="result-value">{session.sessionCorrect}/{totalChallenges}</div>
-          <div className="result-label">Enemigos Vencidos</div>
-        </div>
-        <div className="result-card">
-          <div className="result-value">+{session.sessionXP}</div>
-          <div className="result-label">XP Ganado</div>
-        </div>
-        <div className="result-card">
-          <div className="result-value">{accuracy}%</div>
-          <div className="result-label">Precisión</div>
-        </div>
-        <div className="result-card">
-          <div className="result-value">{gold}</div>
-          <div className="result-label">Gold Total</div>
-        </div>
+    <main className="screen results-screen" style={atmosphereVars(zone.id)}>
+      <Sky night={zone.id === 'recursion'} />
+      <div className="confetti" aria-hidden="true">
+        {CONFETTI.map((vars, i) => (
+          <i key={i} style={vars as React.CSSProperties} />
+        ))}
       </div>
 
-      {lootItem && (
-        <div className="loot-section">
-          <h3 className="loot-title">🎁 Loot Obtenido</h3>
-          <div className="loot-grid">
-            <div className="loot-item pop-in">{lootItem}</div>
+      <div className="results-art">
+        <Diorama zoneId={zone.id} />
+      </div>
+
+      <div className="results-text">
+        <h1 className="results-title">
+          <ZoneName name={zone.name} />
+          <span className="results-verdict">{session.zoneFlawless ? 'Superada sin un solo fallo' : 'Superada'}</span>
+        </h1>
+
+        <dl className="results-stats">
+          <div>
+            <dt>Enemigos</dt>
+            <dd>
+              {session.sessionCorrect}/{zone.challenges.length}
+            </dd>
           </div>
-        </div>
-      )}
+          <div>
+            <dt>Experiencia</dt>
+            <dd>+{session.sessionXP}</dd>
+          </div>
+          <div>
+            <dt>Oro total</dt>
+            <dd>{gold}</dd>
+          </div>
+        </dl>
 
-      {session.zoneFlawless && (
-        <div className="flawless-badge">⚡ ¡Zona Impecable! Sin fallos ⚡</div>
-      )}
+        <p className="results-loot">
+          <Creature id="scroll" shade={atmosphereOf(zone.id).deep} />
+          <span>
+            Has conseguido el <strong>pergamino de {CONCEPT_META[zone.concept].label.toLowerCase()}</strong>
+          </span>
+        </p>
 
-      {accuracy === 100 && (
-        <div className="perfect-badge">⭐ ¡Puntuación Perfecta! ⭐</div>
-      )}
-
-      <button
-        className="btn-primary"
-        onClick={() => {
-          playClick(soundEnabled);
-          goToWorld();
-        }}
-      >
-        🗺️ Volver al Mapa
-      </button>
-    </div>
+        <button
+          className="btn-primary"
+          onClick={() => {
+            playClick(soundEnabled);
+            withTransition(goToWorld);
+          }}
+        >
+          Volver al mapa
+          <Icon name="arrow" />
+        </button>
+      </div>
+    </main>
   );
 }

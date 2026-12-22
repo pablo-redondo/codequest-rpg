@@ -1,5 +1,5 @@
 /**
- * SFX retro vía Web Audio API (osciladores, sin assets ni dependencias).
+ * Efectos de sonido vía Web Audio API (osciladores, sin assets ni dependencias).
  * El AudioContext se crea de forma perezosa en la primera llamada real —
  * nunca antes — para respetar la política de autoplay del navegador, que
  * exige que se cree/reanude dentro de un gesto del usuario.
@@ -16,11 +16,11 @@ function getAudioContext(): AudioContext {
 function playTone(ctx: AudioContext, freq: number, startOffset: number, duration: number): void {
   const oscillator = ctx.createOscillator();
   const gain = ctx.createGain();
-  oscillator.type = 'square';
+  oscillator.type = 'triangle';
   oscillator.frequency.value = freq;
 
   const startTime = ctx.currentTime + startOffset;
-  gain.gain.setValueAtTime(0.15, startTime);
+  gain.gain.setValueAtTime(0.22, startTime);
   gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
   oscillator.connect(gain);
@@ -29,7 +29,7 @@ function playTone(ctx: AudioContext, freq: number, startOffset: number, duration
   oscillator.stop(startTime + duration);
 }
 
-/** Blip corto de interacción con botones pixel. */
+/** Blip corto de interacción con botones. */
 export function playClick(enabled: boolean): void {
   if (!enabled) return;
   const ctx = getAudioContext();
