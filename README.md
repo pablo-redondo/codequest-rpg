@@ -33,8 +33,10 @@ hasta llegar al estado actual:
    código reales, ejecutados en un Web Worker aislado con timeout.
 3. **Progresión**: maestría por concepto y hechizos con efectos mecánicos
    reales (no decorativos).
-4. **Contenido**: de 4 a 11 retos, cubriendo los 6 conceptos definidos.
+4. **Contenido**: de 4 a 15 retos, cubriendo los 6 conceptos definidos.
 5. **Calidad**: CI, code-splitting, este README, despliegue.
+6. **Rediseño**: un día en seis franjas y un mundo isométrico dibujado con
+   código, sin imágenes.
 
 ### Cómo jugar
 
@@ -60,8 +62,8 @@ desplegada en Cloudflare en cada push a `main` (ver
      │ (routing por      │  player   {level,xp,gold,inventory} ──┐  │
      │  screen, sin       │  challenge{currentZoneId,idx}          │  │  persist()
      │  router lib)       │  session  {sessionXP,challengeAttempts}│  │  (localStorage,
-     │                    │  skills   {masteryByConcept,           │  │   solo player+
-     ▼                    │            unlockedSpells} ────────────┘  │   skills)
+     │                    │  skills   {masteryByConcept,           │  │   player, skills,
+     ▼                    │            unlockedSpells} ────────────┘  │   settings)
 ┌──────────────┐          └───────────────┬───────────────────────────┘
 │ TitleScreen  │                          │ acciones síncronas
 │ WorldMap     │                          │ (startZone, applyChallengeResult,
@@ -70,7 +72,7 @@ desplegada en Cloudflare en cada push a `main` (ver
                                            ▼
                           ┌────────────────────────────────┐
                           │   ChallengeScreen (React.lazy)   │
-                          │   EnemyHeader · PromptPanel       │
+                          │   EnemyStage                       │
                           │   CodeEditor (CodeMirror 6)       │
                           │   TestCasesPanel · SpellBar        │
                           │   FeedbackArea                     │
@@ -96,9 +98,9 @@ desplegada en Cloudflare en cada push a `main` (ver
 Puntos clave del flujo de datos:
 
 - **Un único store de Zustand**, organizado por dominios (`player`,
-  `challenge`, `session`, `skills`) en vez de `useState` disperso o
-  prop-drilling. Solo `player` y `skills` se persisten en `localStorage`
-  (vía `partialize`); el estado de sesión de un reto en curso no sobrevive a
+  `challenge`, `session`, `skills`, `settings`) en vez de `useState` disperso o
+  prop-drilling. Solo `player`, `skills` y `settings` se persisten en
+  `localStorage` (vía `partialize`); el estado de sesión de un reto en curso no sobrevive a
   un refresh, y no tendría sentido que lo hiciera.
 - **Separación estricta async/síncrono**: `lib/codeRunner.ts` es la única
   pieza async del sistema — orquesta el Web Worker y nunca toca la store
@@ -142,6 +144,9 @@ concreto, no es un botón decorativo:
 - *Mano del Recolector* revela el índice real de un `testCase.hidden`.
 - *Eco Recursivo* muestra `challenge.hints[0]`.
 
+Cada zona tiene al menos tantos retos como pide su hechizo, así que los cuatro
+se pueden conseguir en una partida sin repetir zona.
+
 **TypeScript progresivo, no "big bang".**
 La migración de `.js`/`.jsx` a `.ts`/`.tsx` se hizo archivo por archivo,
 verificando build y juego jugable en cada paso, en vez de una reescritura
@@ -160,7 +165,9 @@ reto. Resultado medido en este repo:
 | Bundle inicial (JS) | 734.01 kB (241.96 kB gzip) | 216.48 kB (68.77 kB gzip) |
 | Chunk de CodeMirror | *(incluido arriba)* | 518.70 kB (174.37 kB gzip), diferido |
 
-**~70% menos JS** en la carga inicial (title/mapa). El chunk de CodeMirror
+**~70% menos JS** en la carga inicial (title/mapa). La tabla mide ese cambio;
+con los gráficos del rediseño, el bundle inicial está hoy en 240.13 kB
+(77.38 kB gzip). El chunk de CodeMirror
 sigue pesando lo que pesa un editor de código real — ver limitaciones abajo.
 
 ### Qué haría diferente si lo rehiciera hoy
@@ -176,14 +183,6 @@ Honestidad ante todo, incluso sobre las limitaciones que no arreglé:
   con casos verdaderamente ocultos necesitaría generarlos o validarlos en un
   backend, lo cual este proyecto — deliberadamente 100% client-side, sin
   servidor — no tiene.
-- **El desbloqueo de hechizos está desequilibrado.** Con el contenido
-  actual, *Mano del Recolector* (arrays, 3 retos, umbral 2) se desbloquea en
-  una sola partida sin repetir zona. Los otros tres hechizos tienen un umbral
-  mayor que el número de retos de su concepto (`conditionals`: 1 reto,
-  umbral 3; `loops`: 2 retos, umbral 3; `recursion`: 1 reto, umbral 2), así
-  que solo se desbloquean si el jugador repite esas zonas. Funciona, pero no
-  se siente igual de natural en las cuatro. Lo arreglaría añadiendo 1-2 retos
-  más a esas tres zonas antes de bajar artificialmente los umbrales.
 - **El chunk de CodeMirror sigue pesando ~519 kB.** El code-splitting evita
   que penalice la carga inicial, pero un editor más ligero (o un CodeMirror
   con menos extensiones cargadas) reduciría aún más el coste de entrar al
@@ -235,32 +234,42 @@ src/
 ├── App.tsx                  # routing por screen; ChallengeScreen es lazy
 ├── main.tsx
 ├── store/
-│   ├── gameStore.ts          # Zustand + persist, dominios player/challenge/session/skills
+│   ├── gameStore.ts          # Zustand + persist, dominios player/challenge/session/skills/settings
 │   └── gameStore.test.ts
 ├── lib/
 │   ├── sandbox.ts             # ejecución pura: código + testCases → resultado
-│   ├── sandbox.test.ts
 │   ├── codeRunner.ts          # orquesta el Worker, timeout vía terminate()
-│   └── codeRunner.test.ts
+│   ├── transfer.ts            # pasa al Worker los argumentos que son funciones
+│   ├── transition.ts          # cambios de pantalla con View Transitions
+│   ├── sfx.ts                 # sonido con Web Audio API
+│   └── *.test.ts              # Vitest: sandbox, codeRunner, transfer y sfx
 ├── worker/
 │   └── sandbox.worker.ts      # envoltorio del sandbox dentro del Web Worker
+├── art/
+│   ├── iso.ts                  # motor isométrico: cajas 3D → polígonos SVG
+│   ├── dioramas.ts · sprites.ts # escenarios por zona y criaturas, en bloques
+│   └── IsoScene.tsx · Diorama.tsx · Creature.tsx · Wordmark.tsx
 ├── data/
 │   ├── zones.ts                # 6 zonas, orden = progresión de dificultad
-│   ├── challenges.ts           # 11 retos de código
-│   └── spells.ts                # catálogo de hechizos + metadatos de concepto
+│   ├── challenges.ts           # 15 retos de código
+│   ├── spells.ts                # catálogo de hechizos + metadatos de concepto
+│   └── atmospheres.ts           # cielo y colores de cada zona
 ├── types/
 │   ├── challenge.ts
 │   ├── zone.ts
 │   └── spell.ts
 ├── components/
 │   ├── TitleScreen.tsx · WorldMap.tsx · ResultsScreen.tsx
-│   ├── MasteryBars.tsx · Grimoire.tsx
+│   ├── Grimoire.tsx · Sky.tsx · ZoneName.tsx · Icon.tsx
 │   └── challenge/
 │       ├── ChallengeScreen.tsx  # compone todo, maneja el intento en curso
 │       ├── CodeEditor.tsx        # CodeMirror 6
-│       ├── EnemyHeader.tsx · PromptPanel.tsx · TestCasesPanel.tsx
-│       ├── SpellBar.tsx · FeedbackArea.tsx
+│       ├── EnemyStage.tsx · TestCasesPanel.tsx
+│       └── SpellBar.tsx · FeedbackArea.tsx
+├── styles/
+│   └── game.css
 └── utils/
+    ├── format.ts
     └── loot.ts
 e2e/
 └── game-flow.mjs             # Playwright: title → world → challenge (pass real) → results
@@ -289,8 +298,10 @@ phases — never leaving the game broken mid-step — up to its current state:
    executed in an isolated Web Worker with a timeout.
 3. **Progression**: per-concept mastery and spells with real mechanical
    effects (not decorative).
-4. **Content**: from 4 to 11 challenges, covering all 6 defined concepts.
+4. **Content**: from 4 to 15 challenges, covering all 6 defined concepts.
 5. **Polish**: CI, code-splitting, this README, deployment.
+6. **Redesign**: a day in six bands and an isometric world drawn in code, with
+   no image files.
 
 ### How to play
 
@@ -316,8 +327,8 @@ deployed to Cloudflare on every push to `main` (see
      │ (screen-based      │  player   {level,xp,gold,inventory} ──┐  │
      │  routing, no        │  challenge{currentZoneId,idx}          │  │  persist()
      │  router lib)         │  session  {sessionXP,challengeAttempts}│  │  (localStorage,
-     │                    │  skills   {masteryByConcept,           │  │   player+skills
-     ▼                    │            unlockedSpells} ────────────┘  │   only)
+     │                    │  skills   {masteryByConcept,           │  │   player, skills,
+     ▼                    │            unlockedSpells} ────────────┘  │   settings)
 ┌──────────────┐          └───────────────┬───────────────────────────┘
 │ TitleScreen  │                          │ synchronous actions
 │ WorldMap     │                          │ (startZone, applyChallengeResult,
@@ -326,7 +337,7 @@ deployed to Cloudflare on every push to `main` (see
                                            ▼
                           ┌────────────────────────────────┐
                           │   ChallengeScreen (React.lazy)   │
-                          │   EnemyHeader · PromptPanel       │
+                          │   EnemyStage                       │
                           │   CodeEditor (CodeMirror 6)       │
                           │   TestCasesPanel · SpellBar        │
                           │   FeedbackArea                     │
@@ -352,8 +363,9 @@ deployed to Cloudflare on every push to `main` (see
 Key points of the data flow:
 
 - **A single Zustand store**, organized into domains (`player`, `challenge`,
-  `session`, `skills`) instead of scattered `useState` or prop-drilling.
-  Only `player` and `skills` persist to `localStorage` (via `partialize`);
+  `session`, `skills`, `settings`) instead of scattered `useState` or
+  prop-drilling. Only `player`, `skills` and `settings` persist to
+  `localStorage` (via `partialize`);
   in-progress challenge session state does not survive a refresh, and it
   shouldn't.
 - **Strict async/sync separation**: `lib/codeRunner.ts` is the only async
@@ -398,6 +410,9 @@ decorative button:
 - *Mano del Recolector* reveals the real index of a `testCase.hidden`.
 - *Eco Recursivo* surfaces `challenge.hints[0]`.
 
+Every zone has at least as many challenges as its spell requires, so all four
+can be unlocked in one playthrough without repeating a zone.
+
 **Progressive TypeScript, not a big-bang rewrite.**
 The `.js`/`.jsx` → `.ts`/`.tsx` migration happened file by file, verifying
 the build and a playable game after every step, instead of one large
@@ -416,7 +431,9 @@ a challenge. Measured result in this repo:
 | Initial bundle (JS) | 734.01 kB (241.96 kB gzip) | 216.48 kB (68.77 kB gzip) |
 | CodeMirror chunk | *(included above)* | 518.70 kB (174.37 kB gzip), deferred |
 
-**~70% less JS** on the initial load (title/map). The CodeMirror chunk still
+**~70% less JS** on the initial load (title/map). The table measures that
+change; with the redesign's graphics, the initial bundle is now 240.13 kB
+(77.38 kB gzip). The CodeMirror chunk still
 weighs what a real code editor weighs — see limitations below.
 
 ### What I'd do differently today
@@ -431,15 +448,6 @@ Honesty first, including the limitations I didn't fix:
   doesn't prevent it. Truly hidden cases would need to be generated or
   validated on a backend, which this project — deliberately 100% client-side,
   no server — doesn't have.
-- **Spell unlocking is unbalanced.** With the current content, *Mano del
-  Recolector* (arrays, 3 challenges, threshold 2) unlocks in a single
-  playthrough without repeating a zone. The other three spells have a
-  threshold higher than their concept's challenge count (`conditionals`: 1
-  challenge, threshold 3; `loops`: 2 challenges, threshold 3; `recursion`: 1
-  challenge, threshold 2), so they only unlock if the player repeats those
-  zones. It works, but it doesn't feel equally natural across all four. I'd
-  fix it by adding 1-2 more challenges to those three zones rather than
-  artificially lowering the thresholds.
 - **The CodeMirror chunk is still ~519 kB.** Code-splitting keeps it from
   penalizing the initial load, but a lighter editor (or a CodeMirror build
   with fewer loaded extensions) would further reduce the cost of entering the
