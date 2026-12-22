@@ -1,4 +1,5 @@
 import { runTestCases } from '../lib/sandbox';
+import { decodeTestCases, toCloneable } from '../lib/transfer';
 import type { SandboxRequest, SandboxResult } from '../types/challenge';
 
 /**
@@ -21,6 +22,6 @@ const ctx = self as unknown as WorkerScope;
 
 ctx.onmessage = (event) => {
   const { code, functionName, testCases } = event.data;
-  const result = runTestCases(code, functionName, testCases);
-  ctx.postMessage(result);
+  const result = runTestCases(code, functionName, decodeTestCases(testCases));
+  ctx.postMessage(toCloneable(result));
 };

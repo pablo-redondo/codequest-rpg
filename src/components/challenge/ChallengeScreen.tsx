@@ -3,8 +3,10 @@ import { useCurrentChallenge, useCurrentZone, useGameStore } from '../../store/g
 import { DEFAULT_TIMEOUT_MS, runChallenge } from '../../lib/codeRunner';
 import { spells } from '../../data/spells';
 import { playClick, playPass } from '../../lib/sfx';
-import { EnemyHeader } from './EnemyHeader';
-import { PromptPanel } from './PromptPanel';
+import { withTransition } from '../../lib/transition';
+import { atmosphereVars } from '../../data/atmospheres';
+import { formatValue } from '../../utils/format';
+import { EnemyStage } from './EnemyStage';
 import { CodeEditor } from './CodeEditor';
 import { TestCasesPanel } from './TestCasesPanel';
 import { SpellBar } from './SpellBar';
@@ -34,6 +36,7 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
   const challengeIndex = useGameStore((state) => state.challenge.challengeIndex);
   const unlockedSpellIds = useGameStore((state) => state.skills.unlockedSpells);
   const applyChallengeResult = useGameStore((state) => state.applyChallengeResult);
+  const goToWorld = useGameStore((state) => state.goToWorld);
   const nextChallenge = useGameStore((state) => state.nextChallenge);
   const soundEnabled = useGameStore((state) => state.settings.soundEnabled);
 
@@ -41,6 +44,11 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
   const [status, setStatus] = useState<ChallengeStatus>('idle');
   const [result, setResult] = useState<ChallengeResult | null>(null);
   const [passInfo, setPassInfo] = useState<{ flawless: boolean; xpGained: number } | null>(null);
+
+  // El enemigo conserva los trozos rotos mientras se ejecuta el siguiente ataque.
+  const [broken, setBroken] = useState<number[]>([]);
+  const [misses, setMisses] = useState(0);
+  const [highlighted, setHighlighted] = useState<number | null>(null);
 
   // Efectos de los hechizos, todos ámbito-reto (se resetean al cambiar de reto
   // porque ChallengeRunner se remonta con key={challenge.id}).
@@ -52,7 +60,6 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
 
   const isRunning = status === 'running';
   const isLastChallenge = challengeIndex + 1 >= zone.challenges.length;
-  const casesPassed = result ? result.cases.filter((c) => c.passed).length : 0;
   const unlockedSpells = spells.filter((spell) => unlockedSpellIds.includes(spell.id));
   const effectiveTimeoutMs = extendedTimeout ? DEFAULT_TIMEOUT_MS * 1.5 : DEFAULT_TIMEOUT_MS;
 
@@ -67,9 +74,14 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
     setResult(outcome);
     setStatus(outcome.outcome);
     setPassInfo(applyChallengeResult(outcome));
-    // Mismo momento que dispara el flash/pop visual del feedback de pass.
+    setBroken(outcome.cases.flatMap((c, i) => (c.passed ? [i] : [])));
+    // Mismo momento en que el enemigo revienta en pantalla.
     if (outcome.outcome === 'pass') {
       playPass(soundEnabled);
+      // En móvil el enemigo queda por encima del editor: que se vea reventar.
+      window.scrollTo({ top: 0 });
+    } else {
+      setMisses((n) => n + 1);
     }
   }
 
@@ -93,17 +105,17 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
 
         const firstFailureIndex = dryRun.cases.findIndex((c) => !c.passed);
         if (firstFailureIndex === -1) {
-          setHintMessage('🔍 Tu código ya pasa todos los casos que puedo ver. ¡Ataca para confirmarlo!');
+          setHintMessage('Tu código ya pasa todos los casos que puedo ver. ¡Ataca para confirmarlo!');
           return;
         }
         const failedCase = dryRun.cases[firstFailureIndex];
         const meta = challenge.testCases[firstFailureIndex];
         if (meta.hidden) {
-          setHintMessage('🔍 Un caso oculto sigue fallando. Revisa casos límite que no ves en pantalla.');
+          setHintMessage('Un caso oculto sigue fallando. Revisa casos límite que no ves en pantalla.');
         } else {
           setHintMessage(
-            `🔍 Falla "${meta.description ?? `caso ${firstFailureIndex + 1}`}": esperado ` +
-              `${JSON.stringify(failedCase.expected)}, obtuviste ${JSON.stringify(failedCase.actual)}.`,
+            `Falla "${meta.description ?? `caso ${firstFailureIndex + 1}`}": esperado ` +
+              `${formatValue(failedCase.expected)}, obtuviste ${formatValue(failedCase.actual)}.`,
           );
         }
         return;
@@ -127,7 +139,7 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
       }
 
       case 'reveal-base-case-hint': {
-        setHintMessage(challenge.hints?.[0] ?? '🌀 Este reto no tiene pistas adicionales registradas.');
+        setHintMessage(challenge.hints?.[0] ?? 'Este reto no tiene pistas adicionales registradas.');
         markUsed(spell.id);
         return;
       }
@@ -135,51 +147,64 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
   }
 
   return (
-    <div className="screen challenge-screen">
-      <EnemyHeader
+    <main className="screen challenge-screen" style={atmosphereVars(zone.id)}>
+      <EnemyStage
         zone={zone}
         challenge={challenge}
         challengeIndex={challengeIndex}
-        casesPassed={casesPassed}
-        defeated={status === 'pass'}
-      />
-
-      <PromptPanel challenge={challenge} />
-
-      <CodeEditor value={code} onChange={setCode} readOnly={isRunning || status === 'pass'} />
-
-      <TestCasesPanel
-        testCases={challenge.testCases}
-        caseResults={result?.cases ?? null}
-        revealedHiddenIndices={revealedHiddenIndices}
-      />
-
-      {hintMessage && <div className="hint-box">{hintMessage}</div>}
-
-      <SpellBar spells={unlockedSpells} usedSpellIds={usedSpellIds} onCast={handleCastSpell} />
-
-      {status !== 'pass' && (
-        <button
-          className="btn-primary action-button"
-          onClick={handleAttack}
-          disabled={isRunning || diagnosing}
-        >
-          {isRunning ? '⏳ Ejecutando…' : '⚔️ Atacar (ejecutar)'}
-        </button>
-      )}
-
-      <FeedbackArea
-        status={status}
-        result={result}
-        rewardGold={challenge.rewardGold}
-        xpGained={passInfo?.xpGained ?? challenge.rewardXp}
-        flawless={passInfo?.flawless ?? false}
-        isLastChallenge={isLastChallenge}
-        onNext={() => {
+        broken={broken}
+        highlighted={highlighted}
+        misses={misses}
+        reward={status === 'pass' && passInfo ? { xp: passInfo.xpGained, gold: challenge.rewardGold } : null}
+        onLeave={() => {
           playClick(soundEnabled);
-          nextChallenge();
+          withTransition(goToWorld);
         }}
       />
-    </div>
+
+      <section className="workbench" aria-label="Tu código">
+        <CodeEditor zoneId={zone.id} value={code} onChange={setCode} readOnly={isRunning || status === 'pass'} />
+
+        <TestCasesPanel
+          functionName={challenge.functionName}
+          testCases={challenge.testCases}
+          caseResults={result?.cases ?? null}
+          revealedHiddenIndices={revealedHiddenIndices}
+          onHighlight={setHighlighted}
+        />
+
+        {hintMessage && (
+          <p className="hint-box" role="status">
+            {hintMessage}
+          </p>
+        )}
+
+        <div className="dock">
+          <FeedbackArea
+            status={status}
+            result={result}
+            flawless={passInfo?.flawless ?? false}
+            isLastChallenge={isLastChallenge}
+            onNext={() => {
+              playClick(soundEnabled);
+              withTransition(nextChallenge);
+            }}
+          />
+          {status !== 'pass' && (
+            <div className="dock-actions">
+              <SpellBar
+                spells={unlockedSpells}
+                usedSpellIds={usedSpellIds}
+                disabled={isRunning || diagnosing}
+                onCast={handleCastSpell}
+              />
+              <button className="btn-primary action-button" onClick={handleAttack} disabled={isRunning || diagnosing}>
+                {isRunning ? 'Atacando…' : 'Atacar'}
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
   );
 }

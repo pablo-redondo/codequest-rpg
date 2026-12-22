@@ -14,7 +14,11 @@
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",
-    "@uiw/codemirror-theme-tokyo-night": "^4.25.11",
+    "@fontsource-variable/anybody": "^5.3.1",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/martian-mono": "^5.3.1",
+    "@lezer/highlight": "^1.2.5",
+    "@uiw/codemirror-themes": "^4.25.15",
     "@uiw/react-codemirror": "^4.25.11",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",

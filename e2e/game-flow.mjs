@@ -73,42 +73,53 @@ try {
   await page.waitForSelector('.world-screen');
 
   // El mapa debe enseñar las 6 zonas enteras, sin scroll, en cualquier
-  // dispositivo. En pantallas sin sitio para dos columnas, el progreso está
-  // tras una pestaña.
+  // dispositivo, y el nombre de cada una tiene que caber en su franja.
   const originalViewport = page.viewportSize();
-  for (const [width, height, hasTabs] of [
-    [1920, 918, false],
-    [1366, 641, false],
-    [1024, 768, false],
-    [768, 1024, true],
-    [390, 664, true],
-    [844, 390, true],
+  for (const [width, height] of [
+    [1920, 918],
+    [1366, 641],
+    [1024, 768],
+    [768, 1024],
+    [390, 664],
+    [320, 568],
+    [844, 390],
   ]) {
     await page.setViewportSize({ width, height });
-    const fit = await page.evaluate(() => ({
-      visible: [...document.querySelectorAll('.zone-card')].filter((card) => {
-        const r = card.getBoundingClientRect();
-        return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
-      }).length,
-      total: document.querySelectorAll('.zone-card').length,
-      scroll: document.documentElement.scrollHeight - innerHeight,
-    }));
-    assert(fit.visible === fit.total, `${width}x${height}: ${fit.visible}/${fit.total} zonas visibles`);
+    await page.waitForTimeout(750); // las franjas animan su tamaño
+    const fit = await page.evaluate(() => {
+      const inside = (el) => {
+        const r = el.getBoundingClientRect();
+        return r.height > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5;
+      };
+      const cards = [...document.querySelectorAll('.zone-card')];
+      return {
+        total: cards.length,
+        visible: cards.filter(inside).length,
+        clipped: cards.flatMap((card) => {
+          const box = card.getBoundingClientRect();
+          return [...card.querySelectorAll('.zone-place, .zone-concept, .zone-time')].filter((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const r = range.getBoundingClientRect();
+            return r.right > box.right || r.top < box.top || r.bottom > box.bottom;
+          }).map((el) => el.textContent);
+        }),
+        scroll: document.documentElement.scrollHeight - innerHeight,
+      };
+    });
+    assert(fit.total === 6 && fit.visible === 6, `${width}x${height}: ${fit.visible}/${fit.total} zonas visibles`);
+    assert(fit.clipped.length === 0, `${width}x${height}: nombres cortados: ${fit.clipped.join(', ')}`);
     assert(fit.scroll <= 0, `${width}x${height}: el mapa no hace scroll (sobran ${fit.scroll}px)`);
-
-    const progressTab = page.locator('.world-tab', { hasText: 'Progreso' });
-    assert((await progressTab.isVisible()) === hasTabs, `${width}x${height}: pestañas visibles = ${hasTabs}`);
-    if (hasTabs) {
-      await progressTab.click();
-      assert(await page.locator('.grimoire-section').isVisible(), 'la pestaña Progreso enseña el Grimorio');
-      await page.locator('.world-tab', { hasText: 'Zonas' }).click();
-    } else {
-      assert(await page.locator('.grimoire-section').isVisible(), 'en escritorio el Grimorio está a la vista');
-    }
   }
   await page.setViewportSize(originalViewport);
 
-  // Activa y desactiva el toggle de sonido (Paso 4 del rediseño retro): el
+  // El Grimorio se abre como diálogo y se cierra con Escape.
+  await page.locator('.hud-btn', { hasText: 'Grimorio' }).click();
+  assert(await page.locator('.grimoire .spell-list').isVisible(), 'el Grimorio enseña los hechizos');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.grimoire', { state: 'detached' });
+
+  // Activa y desactiva el toggle de sonido : el
   // AudioContext real del navegador headless debe crearse/sonar sin romper
   // el flujo, y el juego debe seguir jugable con el toggle en cualquier
   // estado al entrar a una zona.
@@ -135,6 +146,15 @@ try {
   assert(enteredLogica, 'la zona "Bosque de la Lógica" existe en el mapa');
   await page.waitForSelector('.challenge-screen');
 
+  // Un ataque fallido rompe solo los trozos de los casos que pasan.
+  await page.click('.cm-content');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('function calcularDaño(a, d) { return a - d; }');
+  await page.click('.action-button');
+  await page.waitForSelector('.feedback-wrong', { timeout: 5000 });
+  assert((await page.locator('.case-pass').count()) === 3, 'tres casos superados');
+  assert((await page.locator('.foe .creature.broken-0.broken-2.broken-3:not(.broken-1)').count()) === 1, 'el enemigo pierde esos tres trozos');
+
   // Resuelve, uno a uno, todos los retos de la zona hasta llegar a resultados.
   const solvedEnemies = [];
   const logicaChallengeCount = Object.keys(LOGICA_SOLUTIONS).length;
@@ -157,12 +177,34 @@ try {
     await page.click('.action-button');
     await page.waitForSelector('.feedback-box.feedback-correct', { timeout: 5000 });
     await page.click('.feedback-box .btn-primary');
+    // El cambio de enemigo lleva transición: espera a que se haya aplicado.
+    await page.waitForFunction((name) => document.querySelector('.enemy-name')?.textContent !== name, enemyName);
   }
 
   assert(solvedEnemies.includes('Golem de Piedra'), 'el Golem de Piedra se resolvió como parte de la zona');
   await page.waitForSelector('.results-screen');
 
   // Results -> World
+  await page.click('.results-screen .btn-primary');
+  await page.waitForSelector('.world-screen');
+
+  // Gremio: un reto recibe funciones como argumento y tiene que poder viajar
+  // hasta el Web Worker real (los tests unitarios no pasan por él).
+  await page.locator('.zone-card', { hasText: 'Funciones' }).click();
+  for (const solution of [
+    'function invocarHechizo(nombre, poder = 10) { return nombre ? `${nombre} inflige ${poder} de daño` : "Hechizo fallido: falta el nombre"; }',
+    'function aplicarHabilidad(base, habilidad) { return habilidad(base); }',
+  ]) {
+    const enemy = await page.textContent('.enemy-name');
+    await page.click('.cm-content');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.insertText(solution);
+    await page.click('.action-button');
+    await page.waitForSelector('.feedback-correct', { timeout: 5000 });
+    await page.click('.feedback-correct .btn-primary');
+    await page.waitForFunction((name) => document.querySelector('.enemy-name')?.textContent !== name, enemy);
+  }
+  await page.waitForSelector('.results-screen');
   await page.click('.results-screen .btn-primary');
   await page.waitForSelector('.world-screen');
 

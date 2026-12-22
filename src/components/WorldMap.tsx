@@ -1,115 +1,147 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { zones } from '../data/zones';
+import { atmosphereOf, atmosphereVars } from '../data/atmospheres';
 import { useGameStore } from '../store/gameStore';
-import { MasteryBars } from './MasteryBars';
-import { Grimoire } from './Grimoire';
-import { SettingsToggle } from './SettingsToggle';
 import { playClick } from '../lib/sfx';
+import { withTransition } from '../lib/transition';
+import { getLootItem } from '../utils/loot';
+import { Diorama } from '../art/Diorama';
+import { Creature } from '../art/Creature';
+import { Grimoire } from './Grimoire';
+import { Icon } from './Icon';
+import { Sky } from './Sky';
+import { ZoneName } from './ZoneName';
 
 const XP_PER_LEVEL = 100;
 
-type WorldView = 'zones' | 'progress';
-
 export function WorldMap() {
   const player = useGameStore((state) => state.player);
-  const skills = useGameStore((state) => state.skills);
+  const lastZoneId = useGameStore((state) => state.challenge.currentZoneId);
   const startZone = useGameStore((state) => state.startZone);
   const soundEnabled = useGameStore((state) => state.settings.soundEnabled);
-  const xpProgress = (player.xp / (player.level * XP_PER_LEVEL)) * 100;
+  const toggleSound = useGameStore((state) => state.toggleSound);
 
-  // Solo cuenta en pantallas donde no caben las dos columnas: ahí el CSS
-  // muestra las pestañas y oculta el panel que no toca. En escritorio se ven
-  // ambos paneles a la vez y este estado no tiene efecto.
-  const [view, setView] = useState<WorldView>('zones');
+  const isDone = (zone: (typeof zones)[number]) => player.inventory.includes(getLootItem(zone));
+  const suggested = zones.find((zone) => !isDone(zone)) ?? zones[0];
 
-  function changeView(next: WorldView) {
+  const [openId, setOpenId] = useState(suggested.id);
+  // Franja que se convierte en (o vuelve de) la pantalla de combate.
+  const [morphId, setMorphId] = useState(lastZoneId);
+  const [grimoireOpen, setGrimoireOpen] = useState(false);
+
+  const xpNeeded = player.level * XP_PER_LEVEL;
+  const xpPercent = Math.min(100, Math.round((player.xp / xpNeeded) * 100));
+
+  // Descarga el editor mientras se elige zona, para que entrar sea inmediato.
+  useEffect(() => {
+    void import('./challenge/ChallengeScreen');
+  }, []);
+
+  function enter(zoneId: string) {
     playClick(soundEnabled);
-    setView(next);
+    flushSync(() => setMorphId(zoneId));
+    withTransition(() => startZone(zoneId));
   }
 
   return (
-    <div className="screen world-screen" data-view={view}>
-      <header className="world-header">
-        <h2 className="world-title">🗺️ Mapa del Mundo</h2>
-        <SettingsToggle />
+    <main className="screen world-screen">
+      <header className="bar hud">
+        <h1 className="hud-logo">CodeQuest</h1>
+        <div className="hud-level">
+          <span>Nivel {player.level}</span>
+          <span
+            className="xp-track"
+            role="progressbar"
+            aria-label="Experiencia para el siguiente nivel"
+            aria-valuenow={player.xp}
+            aria-valuemin={0}
+            aria-valuemax={xpNeeded}
+          >
+            <span style={{ width: `${xpPercent}%` }} />
+          </span>
+          <span className="hud-xp">
+            {player.xp}/{xpNeeded} XP
+          </span>
+        </div>
+        <span className="hud-gold">
+          <i className="coin" aria-hidden="true" />
+          {player.gold}
+          <span className="sr-only"> de oro</span>
+        </span>
+        <button
+          className="hud-btn"
+          onClick={() => {
+            playClick(soundEnabled);
+            setGrimoireOpen(true);
+          }}
+        >
+          <Icon name="book" />
+          <span className="hud-btn-label">Grimorio</span>
+        </button>
+        <button
+          className="hud-btn settings-btn"
+          aria-pressed={soundEnabled}
+          onClick={() => {
+            // Con el valor nuevo: suena al activarlo, calla al quitarlo.
+            playClick(!soundEnabled);
+            toggleSound();
+          }}
+        >
+          <Icon name={soundEnabled ? 'soundOn' : 'soundOff'} />
+          <span className="hud-btn-label">Sonido</span>
+        </button>
       </header>
 
-      <div className="world-hud">
-        <div className="stats-bar">
-          <div className="stat">
-            <span className="stat-icon">⭐</span>
-            <span>Nivel {player.level}</span>
-          </div>
-          <div className="stat">
-            <span className="stat-icon">✨</span>
-            <span>{player.xp} XP</span>
-          </div>
-          <div className="stat">
-            <span className="stat-icon">💰</span>
-            <span>{player.gold} Gold</span>
-          </div>
-          <div className="stat">
-            <span className="stat-icon">🎒</span>
-            <span>{player.inventory.length} items</span>
-          </div>
-        </div>
-
-        <div className="xp-bar-container">
-          <div className="xp-bar-label">XP al siguiente nivel</div>
-          <div className="xp-bar-track">
-            <div
-              className="xp-bar-fill"
-              style={{ width: `${Math.min(100, xpProgress)}%` }}
-            />
-          </div>
-          <div className="xp-bar-pct">{Math.round(xpProgress)}%</div>
-        </div>
-      </div>
-
-      <div className="world-tabs" role="group" aria-label="Vista del mapa">
-        <button className="world-tab" aria-pressed={view === 'zones'} onClick={() => changeView('zones')}>
-          🧭 Zonas
-        </button>
-        <button className="world-tab" aria-pressed={view === 'progress'} onClick={() => changeView('progress')}>
-          📖 Progreso
-        </button>
-      </div>
-
-      <div className="world-body">
-        <div className="zones-grid">
-          {zones.map(zone => (
+      <div className="bands">
+        {zones.map((zone) => {
+          const atmosphere = atmosphereOf(zone.id);
+          const open = zone.id === openId;
+          const done = isDone(zone);
+          return (
             <button
               key={zone.id}
-              className="zone-card"
-              style={{ '--zone-color': zone.color } as React.CSSProperties}
-              onClick={() => {
-                playClick(soundEnabled);
-                startZone(zone.id);
+              className={`band zone-card${open ? ' is-open' : ''}`}
+              style={{ ...atmosphereVars(zone.id), viewTransitionName: morphId === zone.id ? 'sky' : undefined }}
+              onPointerEnter={(event) => {
+                if (event.pointerType === 'mouse') setOpenId(zone.id);
               }}
+              onFocus={(event) => {
+                if (event.currentTarget.matches(':focus-visible')) setOpenId(zone.id);
+              }}
+              onClick={() => enter(zone.id)}
             >
-              <div className="zone-icon">{zone.icon}</div>
-              <div className="zone-name">{zone.name}</div>
-              <div className="zone-desc">{zone.description}</div>
-              <div className="zone-missions">{zone.challenges.length} enemigos</div>
+              <Sky night={zone.id === 'recursion'} />
+              <span className="zone-time">{atmosphere.time}</span>
+              <span className="zone-art">
+                <Diorama zoneId={zone.id} />
+              </span>
+              <span className="zone-text">
+                <ZoneName name={zone.name} />
+                <span className="zone-more">
+                  <span className="zone-desc">{zone.description}</span>
+                  <span className="zone-foes" aria-hidden="true">
+                    {zone.challenges.map((challenge) => (
+                      <Creature key={challenge.id} id={challenge.id} shade={atmosphere.deep} />
+                    ))}
+                  </span>
+                </span>
+                <span className="zone-meta">
+                  {done ? (
+                    <span className="zone-done">
+                      <Icon name="check" /> Superada
+                    </span>
+                  ) : (
+                    `${zone.challenges.length} enemigos`
+                  )}
+                </span>
+              </span>
             </button>
-          ))}
-        </div>
-
-        <aside className="world-side" aria-label="Progreso del jugador">
-          <Grimoire unlockedSpellIds={skills.unlockedSpells} masteryByConcept={skills.masteryByConcept} />
-          <MasteryBars masteryByConcept={skills.masteryByConcept} />
-          {player.inventory.length > 0 && (
-            <div className="inventory-section">
-              <h3 className="inventory-title">🎒 Inventario</h3>
-              <div className="inventory-grid">
-                {player.inventory.map((item, i) => (
-                  <span key={i} className="inventory-item" title={item}>{item}</span>
-                ))}
-              </div>
-            </div>
-          )}
-        </aside>
+          );
+        })}
       </div>
-    </div>
+
+      {grimoireOpen && <Grimoire onClose={() => setGrimoireOpen(false)} />}
+    </main>
   );
 }

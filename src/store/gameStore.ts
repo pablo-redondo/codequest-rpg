@@ -42,7 +42,6 @@ interface SkillsState {
 
 interface SettingsState {
   soundEnabled: boolean;
-  crtEnabled: boolean;
 }
 
 interface GameState {
@@ -63,7 +62,6 @@ interface GameState {
   nextChallenge: () => void;
   goToWorld: () => void;
   toggleSound: () => void;
-  toggleCrt: () => void;
 }
 
 const initialPlayer: PlayerState = { level: 1, xp: 0, gold: 0, inventory: [] };
@@ -85,8 +83,8 @@ const initialSkills: SkillsState = {
   },
   unlockedSpells: [],
 };
-// El jugador activa sonido/CRT si quiere; no arrancan encendidos.
-const initialSettings: SettingsState = { soundEnabled: false, crtEnabled: false };
+// El jugador activa el sonido si quiere; no arranca encendido.
+const initialSettings: SettingsState = { soundEnabled: false };
 
 export const useGameStore = create<GameState>()(
   persist(
@@ -195,9 +193,6 @@ export const useGameStore = create<GameState>()(
 
       toggleSound: () =>
         set((state) => ({ settings: { ...state.settings, soundEnabled: !state.settings.soundEnabled } })),
-
-      toggleCrt: () =>
-        set((state) => ({ settings: { ...state.settings, crtEnabled: !state.settings.crtEnabled } })),
     }),
     {
       name: 'codequest-player-progress',
