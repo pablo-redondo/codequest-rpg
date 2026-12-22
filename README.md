@@ -47,12 +47,9 @@ Abre `http://localhost:5173`, elige una zona en el mapa y resuelve el reto de
 código escribiendo la función que falta. El editor tiene resaltado de
 sintaxis real (CodeMirror), no es un `<textarea>`.
 
-**Demo en vivo**: se despliega automáticamente a Vercel en cada push a
-`main` una vez configurados los secrets del repositorio (ver
-[CI/CD y despliegue](#cicd-y-despliegue) más abajo). Si el badge de CI está en
-verde pero no ves aquí una URL, es porque el despliegue todavía no se ha
-activado — es un paso de configuración manual documentado más abajo, no algo
-que yo pueda hacer sin acceso a una cuenta de Vercel.
+**Demo en vivo**: [codequest.pablo-redondo.dev](https://codequest.pablo-redondo.dev),
+desplegada en Cloudflare en cada push a `main` (ver
+[CI/CD y despliegue](#cicd-y-despliegue)).
 
 ### Arquitectura
 
@@ -224,21 +221,12 @@ pnpm test:e2e      # build + Playwright, flujo completo real
 typecheck → lint → Vitest → instala Chromium de Playwright → `test:e2e`
 (que hace `vite build` y ejecuta el flujo real en un navegador headless).
 
-**`.github/workflows/deploy.yml`** despliega a Vercel en cada push a `main`,
-usando la CLI de Vercel (no la integración nativa de Git de Vercel, para que
-el mismo pipeline de CI controle qué se despliega). Está desactivado por
-diseño hasta que el repositorio tenga configurados estos *secrets* en
-**Settings → Secrets and variables → Actions**:
-
-| Secret | De dónde sale |
-|---|---|
-| `VERCEL_TOKEN` | [vercel.com/account/tokens](https://vercel.com/account/tokens) → crear un token |
-| `VERCEL_ORG_ID` | `vercel link` en local (crea `.vercel/project.json`) o el dashboard del proyecto |
-| `VERCEL_PROJECT_ID` | igual que arriba |
-
-Sin estos tres secrets el job de deploy se salta silenciosamente (no falla en
-rojo) — es una elección deliberada para no romper el pipeline de un fork o
-clon que no vaya a desplegar nada.
+**Despliegue**: Cloudflare Workers Builds está conectado al repositorio. En cada
+push a `main` ejecuta `pnpm run build`, publica el resultado con
+`npx wrangler deploy` y lo sirve en
+[codequest.pablo-redondo.dev](https://codequest.pablo-redondo.dev). Se configura
+en el panel de Cloudflare, no con un workflow de este repositorio, y no espera a
+que termine el CI.
 
 ### Estructura del repositorio
 
@@ -277,8 +265,7 @@ src/
 e2e/
 └── game-flow.mjs             # Playwright: title → world → challenge (pass real) → results
 .github/workflows/
-├── ci.yml
-└── deploy.yml
+└── ci.yml
 ```
 
 ---
@@ -316,11 +303,9 @@ Open `http://localhost:5173`, pick a zone on the map, and beat the code
 challenge by writing the missing function. The editor has real syntax
 highlighting (CodeMirror) — it's not a plain `<textarea>`.
 
-**Live demo**: auto-deployed to Vercel on every push to `main` once the
-repository secrets are configured (see [CI/CD & deployment](#cicd--deployment)
-below). If CI is green but there's no URL here, it's because the deploy step
-is a manual, documented configuration step — not something I can do myself
-without access to a Vercel account.
+**Live demo**: [codequest.pablo-redondo.dev](https://codequest.pablo-redondo.dev),
+deployed to Cloudflare on every push to `main` (see
+[CI/CD & deployment](#cicd--deployment)).
 
 ### Architecture
 
@@ -492,21 +477,12 @@ pnpm test:e2e      # build + Playwright, real full flow
 typecheck → lint → Vitest → install Playwright's Chromium → `test:e2e`
 (which runs `vite build` and drives the real flow in a headless browser).
 
-**`.github/workflows/deploy.yml`** deploys to Vercel on every push to
-`main`, using the Vercel CLI (not Vercel's native Git integration, so the
-same CI pipeline controls what gets deployed). It's disabled by design until
-the repository has these secrets set in
-**Settings → Secrets and variables → Actions**:
-
-| Secret | Where it comes from |
-|---|---|
-| `VERCEL_TOKEN` | [vercel.com/account/tokens](https://vercel.com/account/tokens) → create a token |
-| `VERCEL_ORG_ID` | `vercel link` locally (creates `.vercel/project.json`) or the project dashboard |
-| `VERCEL_PROJECT_ID` | same as above |
-
-Without these three secrets the deploy job skips silently (doesn't fail red)
-— deliberate, so it doesn't break the pipeline for a fork or clone that isn't
-meant to deploy anything.
+**Deployment**: Cloudflare Workers Builds is connected to the repository. On
+every push to `main` it runs `pnpm run build`, publishes the result with
+`npx wrangler deploy` and serves it at
+[codequest.pablo-redondo.dev](https://codequest.pablo-redondo.dev). It's
+configured in the Cloudflare dashboard, not through a workflow in this
+repository, and it doesn't wait for CI to finish.
 
 ### Repository structure
 
