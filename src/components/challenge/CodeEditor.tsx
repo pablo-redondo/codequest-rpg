@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import CodeMirror, { EditorView } from '@uiw/react-codemirror';
+import { useMemo, useRef, type ReactNode } from 'react';
+import CodeMirror, { EditorView, type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import { createTheme } from '@uiw/codemirror-themes';
 import { tags as t } from '@lezer/highlight';
@@ -13,7 +13,16 @@ interface CodeEditorProps {
   onChange?: (value: string) => void;
   readOnly?: boolean;
   label?: string;
+  /** Nombre que se lee en la pestaña del editor. */
+  file: string;
+  /** Ctrl+Enter o Cmd+Enter. */
+  onSubmit?: () => void;
+  /** Controles a la derecha de la pestaña. */
+  children?: ReactNode;
 }
+
+/** Lo que cuesta encontrar en el teclado de un móvil. */
+const SYMBOLS = ['{', '}', '(', ')', '[', ']', '=', '>', '<', '+', '-', '*', '/', '%', '?', ':', ';', '.', ',', '!', '&', '|', "'"];
 
 const extensionsFor = (label: string) => [
   javascript(),
@@ -51,19 +60,53 @@ function themeFor(zoneId: string) {
   });
 }
 
-export function CodeEditor({ zoneId, value, onChange, readOnly = !onChange, label = 'Tu código' }: CodeEditorProps) {
+export function CodeEditor({ zoneId, value, onChange, readOnly = !onChange, label = 'Tu código', file, onSubmit, children }: CodeEditorProps) {
+  const editor = useRef<ReactCodeMirrorRef>(null);
   const theme = useMemo(() => themeFor(zoneId), [zoneId]);
   const extensions = useMemo(() => extensionsFor(label), [label]);
+
+  function type(symbol: string) {
+    const view = editor.current?.view;
+    if (!view) return;
+    view.dispatch(view.state.replaceSelection(symbol));
+    view.focus();
+  }
+
   return (
-    <CodeMirror
-      className="code-editor"
-      value={value}
-      onChange={onChange}
-      editable={!readOnly}
-      theme={theme}
-      extensions={extensions}
-      basicSetup={{ lineNumbers: true, foldGutter: false, closeBrackets: false }}
-      height="100%"
-    />
+    <div
+      className="editor"
+      onKeyDownCapture={(event) => {
+        if (!onSubmit || event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onSubmit();
+      }}
+    >
+      <div className="editor-bar">
+        <span className="editor-file">{file}</span>
+        {children}
+      </div>
+      <CodeMirror
+        ref={editor}
+        className="code-editor"
+        value={value}
+        onChange={onChange}
+        editable={!readOnly}
+        theme={theme}
+        extensions={extensions}
+        basicSetup={{ lineNumbers: true, foldGutter: false, closeBrackets: false }}
+        height="100%"
+      />
+      {onChange && !readOnly && (
+        <div className="symbols" role="group" aria-label="Insertar símbolo">
+          {SYMBOLS.map((symbol) => (
+            // Sin pointerdown, el editor no pierde el foco ni se cierra el teclado.
+            <button key={symbol} type="button" onPointerDown={(event) => event.preventDefault()} onClick={() => type(symbol)}>
+              {symbol}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

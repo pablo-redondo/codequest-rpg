@@ -1,0 +1,28 @@
+{
+  "name": "CodeQuest",
+  "short_name": "CodeQuest",
+  "description": "Un RPG donde cada monstruo se derrota escribiendo JavaScript de verdad.",
+  "lang": "es",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#170d38",
+  "theme_color": "#170d38",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

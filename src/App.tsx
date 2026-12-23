@@ -1,9 +1,9 @@
-import { lazy, Suspense } from 'react';
-import { useGameStore } from './store/gameStore';
+import { lazy, Suspense, useEffect } from 'react';
+import { useCurrentChallenge, useCurrentZone, useGameStore } from './store/gameStore';
 import { TitleScreen } from './components/TitleScreen';
 import { WorldMap } from './components/WorldMap';
 import { ResultsScreen } from './components/ResultsScreen';
-import { atmosphereVars } from './data/atmospheres';
+import { atmosphereOf, atmosphereVars } from './data/atmospheres';
 import type { Screen } from './types/zone';
 import '@fontsource-variable/anybody/standard.css';
 import '@fontsource-variable/hanken-grotesk/wght.css';
@@ -25,27 +25,50 @@ const DuelScreen = lazy(() =>
 
 function App() {
   const screen = useGameStore((state) => state.screen);
+  const enemyId = useCurrentChallenge()?.id;
+  useScreenChrome(screen);
 
-  return renderScreen(screen);
+  return (
+    <Suspense fallback={<ChallengeScreenFallback />}>
+      {renderScreen(screen)}
+      {screen !== 'title' && <FocusHeading key={`${screen}/${enemyId}`} />}
+    </Suspense>
+  );
+}
+
+/** Lo que rodea a la pantalla: título de la pestaña y color del navegador. */
+function useScreenChrome(screen: Screen) {
+  const zone = useCurrentZone();
+  const challenge = useCurrentChallenge();
+  const inZone = screen === 'challenge' || screen === 'duel' || screen === 'results';
+  const place = !inZone ? undefined : screen === 'results' ? zone?.name : challenge?.enemy.name;
+  const color = inZone && zone ? atmosphereOf(zone.id).sky : '#170d38';
+
+  useEffect(() => {
+    document.title = place ? `${place} · CodeQuest` : 'CodeQuest: aprende JavaScript venciendo monstruos';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+  }, [place, color]);
+}
+
+/**
+ * Al cambiar de pantalla el foco va a su título, como en una página nueva.
+ * Va dentro de Suspense para esperar a las pantallas que se cargan aparte.
+ */
+function FocusHeading() {
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    const heading = document.querySelector('h1');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
+  }, []);
+  return null;
 }
 
 function renderScreen(screen: Screen) {
   if (screen === 'title') return <TitleScreen />;
   if (screen === 'world') return <WorldMap />;
-  if (screen === 'challenge') {
-    return (
-      <Suspense fallback={<ChallengeScreenFallback />}>
-        <ChallengeScreen />
-      </Suspense>
-    );
-  }
-  if (screen === 'duel') {
-    return (
-      <Suspense fallback={<ChallengeScreenFallback />}>
-        <DuelScreen />
-      </Suspense>
-    );
-  }
+  if (screen === 'challenge') return <ChallengeScreen />;
+  if (screen === 'duel') return <DuelScreen />;
   if (screen === 'results') return <ResultsScreen />;
 
   return null;

@@ -27,7 +27,11 @@ export function Grimoire({ onClose }: { onClose: () => void }) {
       ref={ref}
       className="grimoire"
       aria-labelledby="grimoire-title"
-      onClose={onClose}
+      onClose={(event) => {
+        // Se desmonta al terminar la animación de salida, no antes.
+        const leaving = event.currentTarget.getAnimations?.() ?? [];
+        void Promise.allSettled(leaving.map((animation) => animation.finished)).then(onClose);
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}

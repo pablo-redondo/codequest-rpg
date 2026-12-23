@@ -66,6 +66,14 @@ export function EnemyStage({ zone, challenge, label, speech, children, broken, h
 
       <div className="mission">
         <h1 className="enemy-name">{challenge.enemy.name}</h1>
+        <p className="hp">
+          <span className="sr-only">
+            Vida: {total - broken.length} de {total}
+          </span>
+          {challenge.testCases.map((_, i) => (
+            <i key={i} aria-hidden="true" className={`${broken.includes(i) ? 'hp-lost' : ''}${highlighted === i ? ' hp-lit' : ''}`} />
+          ))}
+        </p>
         {children}
       </div>
     </section>

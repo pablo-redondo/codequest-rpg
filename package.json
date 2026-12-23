@@ -10,7 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "vite build && node e2e/game-flow.mjs"
+    "test:e2e": "vite build && node e2e/game-flow.mjs && node e2e/layout.mjs"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",

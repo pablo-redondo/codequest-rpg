@@ -1,6 +1,7 @@
 import { zones } from '../data/zones';
 import { atmosphereVars } from '../data/atmospheres';
 import { useGameStore } from '../store/gameStore';
+import { getLootItem } from '../utils/loot';
 import { playClick } from '../lib/sfx';
 import { withTransition } from '../lib/transition';
 import { Wordmark } from '../art/Wordmark';
@@ -11,7 +12,9 @@ import { Sky } from './Sky';
 export function TitleScreen() {
   const goToScreen = useGameStore((state) => state.goToScreen);
   const soundEnabled = useGameStore((state) => state.settings.soundEnabled);
-  const hasProgress = useGameStore((state) => state.player.gold > 0);
+  const { gold, inventory } = useGameStore((state) => state.player);
+  const hasProgress = gold > 0;
+  const next = zones.find((zone) => !inventory.includes(getLootItem(zone)));
 
   return (
     <main className="screen title-screen">
@@ -29,9 +32,18 @@ export function TitleScreen() {
       </h1>
 
       <div className="bar title-bar">
-        <p className="title-pitch">
-          Cada monstruo se derrota programando. Escribe JavaScript de verdad y rómpelo pieza a pieza.
-        </p>
+        <div className="title-about">
+          <p className="title-pitch">
+            Cada monstruo se derrota programando. Escribe JavaScript de verdad y rómpelo pieza a pieza.
+          </p>
+          <p className="title-credit">
+            Hecho por{' '}
+            <a href="https://github.com/pablo-redondo" rel="author">
+              Pablo Redondo
+            </a>
+            <a href="https://github.com/pablo-redondo/codequest-rpg">Ver el código</a>
+          </p>
+        </div>
         <button
           className="btn-primary"
           onClick={() => {
@@ -43,6 +55,13 @@ export function TitleScreen() {
           <Icon name="arrow" />
         </button>
       </div>
+      <p className="speech title-speech" style={atmosphereVars('recursion')}>
+        {!hasProgress
+          ? '¿Traes espada? Aquí se pelea con return.'
+          : next
+            ? `Te esperan en ${next.name}.`
+            : 'Has recorrido el día entero. Enhorabuena.'}
+      </p>
       <Creature id="maestro" shade="#170d38" className="title-master" />
     </main>
   );
