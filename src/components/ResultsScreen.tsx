@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useGameStore, useCurrentZone } from '../store/gameStore';
+import { nextDuel, useGameStore, useCurrentZone } from '../store/gameStore';
 import { atmosphereOf, atmosphereVars } from '../data/atmospheres';
 import { CONCEPT_META } from '../data/spells';
 import { playClick, playVictory } from '../lib/sfx';
@@ -21,6 +21,7 @@ export function ResultsScreen() {
   const zone = useCurrentZone();
   const session = useGameStore((state) => state.session);
   const gold = useGameStore((state) => state.player.gold);
+  const foes = useGameStore((state) => state.foes);
   const goToWorld = useGameStore((state) => state.goToWorld);
   const soundEnabled = useGameStore((state) => state.settings.soundEnabled);
 
@@ -30,6 +31,10 @@ export function ResultsScreen() {
   }, []);
 
   if (!zone) return null;
+
+  const beaten = zone.challenges.filter((c) => foes[c.id]?.beaten);
+  const flawless = zone.challenges.every((c) => foes[c.id]?.beaten && foes[c.id].misses === 0);
+  const duel = nextDuel(zone, foes);
 
   return (
     <main className="screen results-screen" style={atmosphereVars(zone.id)}>
@@ -47,14 +52,14 @@ export function ResultsScreen() {
       <div className="results-text">
         <h1 className="results-title">
           <ZoneName name={zone.name} />
-          <span className="results-verdict">{session.zoneFlawless ? 'Superada sin un solo fallo' : 'Superada'}</span>
+          <span className="results-verdict">{flawless ? 'Superada sin un solo fallo' : 'Superada'}</span>
         </h1>
 
         <dl className="results-stats">
           <div>
             <dt>Enemigos</dt>
             <dd>
-              {session.sessionCorrect}/{zone.challenges.length}
+              {beaten.length}/{zone.challenges.length}
             </dd>
           </div>
           <div>
@@ -73,6 +78,12 @@ export function ResultsScreen() {
             Has conseguido el <strong>pergamino de {CONCEPT_META[zone.concept].label.toLowerCase()}</strong>
           </span>
         </p>
+
+        {duel && (
+          <p className="results-duel">
+            Han aprendido de ti y han copiado tu código, con algún error. Vuelve a entrar en la zona para retarles.
+          </p>
+        )}
 
         <button
           className="btn-primary"

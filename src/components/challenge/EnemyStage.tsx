@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Zone } from '../../types/zone';
 import type { CodeChallenge } from '../../types/challenge';
 import { atmosphereOf } from '../../data/atmospheres';
@@ -9,7 +10,11 @@ import { Sky } from '../Sky';
 interface EnemyStageProps {
   zone: Zone;
   challenge: CodeChallenge;
-  challengeIndex: number;
+  /** Texto de la esquina: qué combate es. */
+  label: string;
+  /** Lo que dice el enemigo. */
+  speech: string;
+  children: ReactNode;
   /** Casos superados en el último intento: cada uno es un trozo roto. */
   broken: number[];
   highlighted: number | null;
@@ -19,7 +24,7 @@ interface EnemyStageProps {
   onLeave: () => void;
 }
 
-export function EnemyStage({ zone, challenge, challengeIndex, broken, highlighted, misses, reward, onLeave }: EnemyStageProps) {
+export function EnemyStage({ zone, challenge, label, speech, children, broken, highlighted, misses, reward, onLeave }: EnemyStageProps) {
   const total = challenge.testCases.length;
 
   return (
@@ -32,9 +37,13 @@ export function EnemyStage({ zone, challenge, challengeIndex, broken, highlighte
         </button>
         <span>{zone.name}</span>
         <span className="stage-count">
-          {challengeIndex + 1} de {zone.challenges.length}
+          {label}
         </span>
       </header>
+
+      <p className="speech" key={speech} aria-live="polite">
+        {speech}
+      </p>
 
       <div className="arena">
         <Pedestal zoneId={zone.id} />
@@ -57,8 +66,7 @@ export function EnemyStage({ zone, challenge, challengeIndex, broken, highlighte
 
       <div className="mission">
         <h1 className="enemy-name">{challenge.enemy.name}</h1>
-        <p className="mission-prompt">{challenge.prompt}</p>
-        <p className="mission-concept">{challenge.conceptExplanation}</p>
+        {children}
       </div>
     </section>
   );

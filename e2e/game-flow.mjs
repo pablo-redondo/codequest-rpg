@@ -188,6 +188,29 @@ try {
   await page.click('.results-screen .btn-primary');
   await page.waitForSelector('.world-screen');
 
+  // Duelo inverso: la zona superada ofrece el duelo con el Golem, cuya copia
+  // solo falla con una derrota por poco margen.
+  await page.locator('.zone-card', { hasText: 'Lógica' }).click();
+  await page.waitForSelector('.duel-screen .cm-content');
+  const probar = async (values) => {
+    await page.fill('.duel-call input', values);
+    await page.click('.duel-form .btn-primary');
+  };
+  await probar('"a"');
+  await page.waitForSelector('.duel-problem');
+  assert((await page.locator('.trial').count()) === 0, 'una entrada no válida no cuenta como prueba');
+  await probar('50, 30');
+  await page.waitForSelector('.trial');
+  await probar('10, 15');
+  await page.waitForSelector('.trial-broken');
+  await page.click('.feedback-correct .btn-primary');
+  await page.waitForSelector('.world-screen');
+  await page.locator('.hud-btn', { hasText: 'Grimorio' }).click();
+  assert((await page.locator('.beast:not(.beast-unknown)').count()) === 3, 'el bestiario enseña los tres vencidos');
+  assert((await page.locator('.beast-badge').count()) === 1, 'el bestiario marca el duelo ganado');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.grimoire', { state: 'detached' });
+
   // Gremio: un reto recibe funciones como argumento y tiene que poder viajar
   // hasta el Web Worker real (los tests unitarios no pasan por él).
   await page.locator('.zone-card', { hasText: 'Funciones' }).click();

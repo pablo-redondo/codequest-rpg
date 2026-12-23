@@ -44,6 +44,14 @@ export function playPass(enabled: boolean): void {
   playTone(ctx, 880, 0.06, 0.06);
 }
 
+/** Golpe sordo: el ataque o la prueba no ha funcionado. */
+export function playMiss(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  playTone(ctx, 196, 0, 0.09);
+  playTone(ctx, 147, 0.08, 0.14);
+}
+
 /** Fanfarria de 4 notas (C-E-G-C) al completar una zona. */
 export function playVictory(enabled: boolean): void {
   if (!enabled) return;

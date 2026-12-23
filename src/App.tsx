@@ -19,6 +19,10 @@ const ChallengeScreen = lazy(() =>
   })),
 );
 
+const DuelScreen = lazy(() =>
+  import('./components/challenge/DuelScreen').then((module) => ({ default: module.DuelScreen })),
+);
+
 function App() {
   const screen = useGameStore((state) => state.screen);
 
@@ -32,6 +36,13 @@ function renderScreen(screen: Screen) {
     return (
       <Suspense fallback={<ChallengeScreenFallback />}>
         <ChallengeScreen />
+      </Suspense>
+    );
+  }
+  if (screen === 'duel') {
+    return (
+      <Suspense fallback={<ChallengeScreenFallback />}>
+        <DuelScreen />
       </Suspense>
     );
   }

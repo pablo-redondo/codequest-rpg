@@ -5,6 +5,7 @@ import { atmosphereVars } from '../data/atmospheres';
 import { useGameStore } from '../store/gameStore';
 import { getLootItem } from '../utils/loot';
 import { Creature } from '../art/Creature';
+import { Bestiary } from './Bestiary';
 import { Icon, type IconName } from './Icon';
 
 /** Nivel de maestría a partir del cual la barra se ve llena. */
@@ -38,6 +39,8 @@ export function Grimoire({ onClose }: { onClose: () => void }) {
             <Icon name="close" />
           </button>
         </header>
+
+        <Bestiary />
 
         <section>
           <h3>Hechizos</h3>

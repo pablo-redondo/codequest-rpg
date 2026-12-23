@@ -9,14 +9,16 @@ import { mix } from '../../art/iso';
 interface CodeEditorProps {
   zoneId: string;
   value: string;
-  onChange: (value: string) => void;
-  readOnly: boolean;
+  /** Sin onChange es solo de lectura. */
+  onChange?: (value: string) => void;
+  readOnly?: boolean;
+  label?: string;
 }
 
-const extensions = [
+const extensionsFor = (label: string) => [
   javascript(),
   EditorView.lineWrapping,
-  EditorView.contentAttributes.of({ 'aria-label': 'Tu código' }),
+  EditorView.contentAttributes.of({ 'aria-label': label }),
 ];
 
 /** El editor se tiñe con la hora del día de la zona. */
@@ -49,8 +51,9 @@ function themeFor(zoneId: string) {
   });
 }
 
-export function CodeEditor({ zoneId, value, onChange, readOnly }: CodeEditorProps) {
+export function CodeEditor({ zoneId, value, onChange, readOnly = !onChange, label = 'Tu código' }: CodeEditorProps) {
   const theme = useMemo(() => themeFor(zoneId), [zoneId]);
+  const extensions = useMemo(() => extensionsFor(label), [label]);
   return (
     <CodeMirror
       className="code-editor"

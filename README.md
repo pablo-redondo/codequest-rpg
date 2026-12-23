@@ -49,6 +49,15 @@ Abre `http://localhost:5173`, elige una zona en el mapa y resuelve el reto de
 código escribiendo la función que falta. El editor tiene resaltado de
 sintaxis real (CodeMirror), no es un `<textarea>`.
 
+- **Los enemigos contestan** a lo que devuelve tu código («¿-20 de daño? Me
+  acabas de curar»), y con ello te dicen qué ha fallado.
+- **Duelo inverso**: al vencer a un enemigo, copia tu hechizo con un bug que los
+  cuatro casos no detectan. Ganas si encuentras una entrada con la que su código
+  y el tuyo no coincidan. El juez es el código con el que venciste, así que el
+  juego no necesita incluir las soluciones.
+- **Racha y pistas**: encadenar victorias a la primera da más oro. El oro compra
+  pistas, que se abaratan con cada fallo hasta salir gratis.
+
 **Demo en vivo**: [codequest.pablo-redondo.dev](https://codequest.pablo-redondo.dev),
 desplegada en Cloudflare en cada push a `main` (ver
 [CI/CD y despliegue](#cicd-y-despliegue)).
@@ -61,7 +70,7 @@ desplegada en Cloudflare en cada push a `main` (ver
 └────┬─────┘             │                                           │
      │ (routing por      │  player   {level,xp,gold,inventory} ──┐  │
      │  screen, sin       │  challenge{currentZoneId,idx}          │  │  persist()
-     │  router lib)       │  session  {sessionXP,challengeAttempts}│  │  (localStorage,
+     │  router lib)       │  session  {sessionXP} · foes           │  │  (localStorage,
      │                    │  skills   {masteryByConcept,           │  │   player, skills,
      ▼                    │            unlockedSpells} ────────────┘  │   settings)
 ┌──────────────┐          └───────────────┬───────────────────────────┘
@@ -99,7 +108,7 @@ Puntos clave del flujo de datos:
 
 - **Un único store de Zustand**, organizado por dominios (`player`,
   `challenge`, `session`, `skills`, `settings`) en vez de `useState` disperso o
-  prop-drilling. Solo `player`, `skills` y `settings` se persisten en
+  prop-drilling. Solo `player`, `skills`, `foes` y `settings` se persisten en
   `localStorage` (vía `partialize`); el estado de sesión de un reto en curso no sobrevive a
   un refresh, y no tendría sentido que lo hiciera.
 - **Separación estricta async/síncrono**: `lib/codeRunner.ts` es la única
@@ -239,6 +248,7 @@ src/
 ├── lib/
 │   ├── sandbox.ts             # ejecución pura: código + testCases → resultado
 │   ├── codeRunner.ts          # orquesta el Worker, timeout vía terminate()
+│   ├── duel.ts · taunt.ts     # duelo inverso y réplicas de los enemigos
 │   ├── transfer.ts            # pasa al Worker los argumentos que son funciones
 │   ├── transition.ts          # cambios de pantalla con View Transitions
 │   ├── sfx.ts                 # sonido con Web Audio API
@@ -253,6 +263,7 @@ src/
 │   ├── zones.ts                # 6 zonas, orden = progresión de dificultad
 │   ├── challenges.ts           # 15 retos de código
 │   ├── spells.ts                # catálogo de hechizos + metadatos de concepto
+│   ├── duels.ts · voices.ts    # copias con bug y voz de cada enemigo
 │   └── atmospheres.ts           # cielo y colores de cada zona
 ├── types/
 │   ├── challenge.ts
@@ -260,9 +271,10 @@ src/
 │   └── spell.ts
 ├── components/
 │   ├── TitleScreen.tsx · WorldMap.tsx · ResultsScreen.tsx
-│   ├── Grimoire.tsx · Sky.tsx · ZoneName.tsx · Icon.tsx
+│   ├── Grimoire.tsx · Bestiary.tsx · Sky.tsx · ZoneName.tsx · Icon.tsx
 │   └── challenge/
 │       ├── ChallengeScreen.tsx  # compone todo, maneja el intento en curso
+│       ├── DuelScreen.tsx       # duelo inverso
 │       ├── CodeEditor.tsx        # CodeMirror 6
 │       ├── EnemyStage.tsx · TestCasesPanel.tsx
 │       └── SpellBar.tsx · FeedbackArea.tsx
@@ -314,6 +326,15 @@ Open `http://localhost:5173`, pick a zone on the map, and beat the code
 challenge by writing the missing function. The editor has real syntax
 highlighting (CodeMirror) — it's not a plain `<textarea>`.
 
+- **Enemies talk back** about what your code returned, which doubles as a hint
+  about what went wrong.
+- **Reverse duel**: once beaten, an enemy copies your spell with a bug the four
+  test cases miss. You win by finding an input where its code and yours
+  disagree. Your own winning code is the judge, so no solutions ship with the
+  game.
+- **Streaks and hints**: consecutive first-try wins pay extra gold. Gold buys
+  hints, and every miss makes them cheaper until they're free.
+
 **Live demo**: [codequest.pablo-redondo.dev](https://codequest.pablo-redondo.dev),
 deployed to Cloudflare on every push to `main` (see
 [CI/CD & deployment](#cicd--deployment)).
@@ -326,7 +347,7 @@ deployed to Cloudflare on every push to `main` (see
 └────┬─────┘             │                                           │
      │ (screen-based      │  player   {level,xp,gold,inventory} ──┐  │
      │  routing, no        │  challenge{currentZoneId,idx}          │  │  persist()
-     │  router lib)         │  session  {sessionXP,challengeAttempts}│  │  (localStorage,
+     │  router lib)         │  session  {sessionXP} · foes           │  │  (localStorage,
      │                    │  skills   {masteryByConcept,           │  │   player, skills,
      ▼                    │            unlockedSpells} ────────────┘  │   settings)
 ┌──────────────┐          └───────────────┬───────────────────────────┘
@@ -364,7 +385,7 @@ Key points of the data flow:
 
 - **A single Zustand store**, organized into domains (`player`, `challenge`,
   `session`, `skills`, `settings`) instead of scattered `useState` or
-  prop-drilling. Only `player`, `skills` and `settings` persist to
+  prop-drilling. Only `player`, `skills`, `foes` and `settings` persist to
   `localStorage` (via `partialize`);
   in-progress challenge session state does not survive a refresh, and it
   shouldn't.

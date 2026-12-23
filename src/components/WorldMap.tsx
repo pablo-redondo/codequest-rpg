@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { zones } from '../data/zones';
 import { atmosphereOf, atmosphereVars } from '../data/atmospheres';
-import { useGameStore } from '../store/gameStore';
+import { nextDuel, useGameStore } from '../store/gameStore';
 import { playClick } from '../lib/sfx';
 import { withTransition } from '../lib/transition';
 import { getLootItem } from '../utils/loot';
+import type { Zone } from '../types/zone';
 import { Diorama } from '../art/Diorama';
 import { Creature } from '../art/Creature';
 import { Grimoire } from './Grimoire';
@@ -18,11 +19,13 @@ const XP_PER_LEVEL = 100;
 export function WorldMap() {
   const player = useGameStore((state) => state.player);
   const lastZoneId = useGameStore((state) => state.challenge.currentZoneId);
+  const foes = useGameStore((state) => state.foes);
+  const startDuel = useGameStore((state) => state.startDuel);
   const startZone = useGameStore((state) => state.startZone);
   const soundEnabled = useGameStore((state) => state.settings.soundEnabled);
   const toggleSound = useGameStore((state) => state.toggleSound);
 
-  const isDone = (zone: (typeof zones)[number]) => player.inventory.includes(getLootItem(zone));
+  const isDone = (zone: Zone) => player.inventory.includes(getLootItem(zone));
   const suggested = zones.find((zone) => !isDone(zone)) ?? zones[0];
 
   const [openId, setOpenId] = useState(suggested.id);
@@ -38,10 +41,12 @@ export function WorldMap() {
     void import('./challenge/ChallengeScreen');
   }, []);
 
-  function enter(zoneId: string) {
+  /** Una zona superada ofrece sus duelos pendientes; sin ellos, se repite. */
+  function enter(zone: Zone) {
     playClick(soundEnabled);
-    flushSync(() => setMorphId(zoneId));
-    withTransition(() => startZone(zoneId));
+    flushSync(() => setMorphId(zone.id));
+    const duel = isDone(zone) ? nextDuel(zone, foes) : undefined;
+    withTransition(() => (duel ? startDuel(duel.id) : startZone(zone.id)));
   }
 
   return (
@@ -98,6 +103,8 @@ export function WorldMap() {
           const atmosphere = atmosphereOf(zone.id);
           const open = zone.id === openId;
           const done = isDone(zone);
+          const duel = done ? nextDuel(zone, foes) : undefined;
+          const beaten = zone.challenges.filter((c) => foes[c.id]?.beaten).length;
           return (
             <button
               key={zone.id}
@@ -109,7 +116,7 @@ export function WorldMap() {
               onFocus={(event) => {
                 if (event.currentTarget.matches(':focus-visible')) setOpenId(zone.id);
               }}
-              onClick={() => enter(zone.id)}
+              onClick={() => enter(zone)}
             >
               <Sky night={zone.id === 'recursion'} />
               <span className="zone-time">{atmosphere.time}</span>
@@ -119,7 +126,7 @@ export function WorldMap() {
               <span className="zone-text">
                 <ZoneName name={zone.name} />
                 <span className="zone-more">
-                  <span className="zone-desc">{zone.description}</span>
+                  <span className="zone-desc">{duel ? `Han copiado tu código. Duelo con ${duel.enemy.name}` : zone.description}</span>
                   <span className="zone-foes" aria-hidden="true">
                     {zone.challenges.map((challenge) => (
                       <Creature key={challenge.id} id={challenge.id} shade={atmosphere.deep} />
@@ -129,10 +136,10 @@ export function WorldMap() {
                 <span className="zone-meta">
                   {done ? (
                     <span className="zone-done">
-                      <Icon name="check" /> Superada
+                      <Icon name={duel ? 'duel' : 'check'} /> {duel ? 'Duelo' : 'Superada'}
                     </span>
                   ) : (
-                    `${zone.challenges.length} enemigos`
+                    beaten > 0 ? `${beaten} de ${zone.challenges.length} vencidos` : `${zone.challenges.length} enemigos`
                   )}
                 </span>
               </span>
