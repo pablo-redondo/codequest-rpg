@@ -175,8 +175,8 @@ reto. Resultado medido en este repo:
 | Chunk de CodeMirror | *(incluido arriba)* | 518.70 kB (174.37 kB gzip), diferido |
 
 **~70% menos JS** en la carga inicial (title/mapa). La tabla mide ese cambio;
-con los gráficos del rediseño, el bundle inicial está hoy en 240.13 kB
-(77.38 kB gzip). El chunk de CodeMirror
+con los gráficos del rediseño, el bundle inicial está hoy en 244.11 kB
+(78.87 kB gzip). El chunk de CodeMirror
 sigue pesando lo que pesa un editor de código real — ver limitaciones abajo.
 
 ### Qué haría diferente si lo rehiciera hoy
@@ -192,7 +192,7 @@ Honestidad ante todo, incluso sobre las limitaciones que no arreglé:
   con casos verdaderamente ocultos necesitaría generarlos o validarlos en un
   backend, lo cual este proyecto — deliberadamente 100% client-side, sin
   servidor — no tiene.
-- **El chunk de CodeMirror sigue pesando ~519 kB.** El code-splitting evita
+- **El chunk de CodeMirror sigue pesando ~516 kB.** El code-splitting evita
   que penalice la carga inicial, pero un editor más ligero (o un CodeMirror
   con menos extensiones cargadas) reduciría aún más el coste de entrar al
   primer reto.
@@ -243,7 +243,7 @@ src/
 ├── App.tsx                  # routing por screen; ChallengeScreen es lazy
 ├── main.tsx
 ├── store/
-│   ├── gameStore.ts          # Zustand + persist, dominios player/challenge/session/skills/settings
+│   ├── gameStore.ts          # Zustand + persist, dominios player/challenge/session/skills/foes/settings
 │   └── gameStore.test.ts
 ├── lib/
 │   ├── sandbox.ts             # ejecución pura: código + testCases → resultado
@@ -252,7 +252,7 @@ src/
 │   ├── transfer.ts            # pasa al Worker los argumentos que son funciones
 │   ├── transition.ts          # cambios de pantalla con View Transitions
 │   ├── sfx.ts                 # sonido con Web Audio API
-│   └── *.test.ts              # Vitest: sandbox, codeRunner, transfer y sfx
+│   └── *.test.ts              # Vitest: sandbox, codeRunner, duel, transfer y sfx
 ├── worker/
 │   └── sandbox.worker.ts      # envoltorio del sandbox dentro del Web Worker
 ├── art/
@@ -284,7 +284,7 @@ src/
     ├── format.ts
     └── loot.ts
 e2e/
-└── game-flow.mjs             # Playwright: title → world → challenge (pass real) → results
+└── game-flow.mjs             # Playwright: dos zonas completas, un duelo y el progreso tras recargar
 .github/workflows/
 └── ci.yml
 ```
@@ -453,8 +453,8 @@ a challenge. Measured result in this repo:
 | CodeMirror chunk | *(included above)* | 518.70 kB (174.37 kB gzip), deferred |
 
 **~70% less JS** on the initial load (title/map). The table measures that
-change; with the redesign's graphics, the initial bundle is now 240.13 kB
-(77.38 kB gzip). The CodeMirror chunk still
+change; with the redesign's graphics, the initial bundle is now 244.11 kB
+(78.87 kB gzip). The CodeMirror chunk still
 weighs what a real code editor weighs — see limitations below.
 
 ### What I'd do differently today
@@ -469,7 +469,7 @@ Honesty first, including the limitations I didn't fix:
   doesn't prevent it. Truly hidden cases would need to be generated or
   validated on a backend, which this project — deliberately 100% client-side,
   no server — doesn't have.
-- **The CodeMirror chunk is still ~519 kB.** Code-splitting keeps it from
+- **The CodeMirror chunk is still ~516 kB.** Code-splitting keeps it from
   penalizing the initial load, but a lighter editor (or a CodeMirror build
   with fewer loaded extensions) would further reduce the cost of entering the
   first challenge.
