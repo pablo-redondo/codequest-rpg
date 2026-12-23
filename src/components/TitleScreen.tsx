@@ -59,7 +59,7 @@ export function TitleScreen() {
         {!hasProgress
           ? '¿Traes espada? Aquí se pelea con return.'
           : next
-            ? `Te esperan en ${next.name}.`
+            ? `Siguiente parada: ${next.name}.`
             : 'Has recorrido el día entero. Enhorabuena.'}
       </p>
       <Creature id="maestro" shade="#170d38" className="title-master" />
