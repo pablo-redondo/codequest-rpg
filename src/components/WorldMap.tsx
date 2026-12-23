@@ -33,6 +33,8 @@ export function WorldMap() {
   const [morphId, setMorphId] = useState(lastZoneId);
   const [grimoireOpen, setGrimoireOpen] = useState(false);
 
+  const beatenTotal = Object.values(foes).filter((foe) => foe.beaten).length;
+  const foeTotal = zones.reduce((sum, zone) => sum + zone.challenges.length, 0);
   const xpNeeded = player.level * XP_PER_LEVEL;
   const xpPercent = Math.min(100, Math.round((player.xp / xpNeeded) * 100));
 
@@ -83,6 +85,10 @@ export function WorldMap() {
         >
           <Icon name="book" />
           <span className="hud-btn-label">Grimorio</span>
+          <span className="hud-count">
+            {beatenTotal}/{foeTotal}
+            <span className="sr-only"> enemigos vencidos</span>
+          </span>
         </button>
         <button
           className="hud-btn settings-btn"
@@ -133,14 +139,20 @@ export function WorldMap() {
                     ))}
                   </span>
                 </span>
-                <span className="zone-meta">
-                  {done ? (
-                    <span className="zone-done">
-                      <Icon name={duel ? 'duel' : 'check'} /> {duel ? 'Duelo' : 'Superada'}
-                    </span>
-                  ) : (
-                    beaten > 0 ? `${beaten} de ${zone.challenges.length} vencidos` : `${zone.challenges.length} enemigos`
-                  )}
+                <span className="zone-foot">
+                  <span className="zone-meta">
+                    {done ? (
+                      <span className="zone-done">
+                        <Icon name={duel ? 'duel' : 'check'} /> {duel ? 'Duelo' : 'Superada'}
+                      </span>
+                    ) : (
+                      beaten > 0 ? `${beaten} de ${zone.challenges.length} vencidos` : `${zone.challenges.length} enemigos`
+                    )}
+                  </span>
+                  <span className="zone-go">
+                    {duel ? 'Retar' : done ? 'Repetir' : beaten > 0 ? 'Continuar' : 'Entrar'}
+                    <Icon name="arrow" />
+                  </span>
                 </span>
               </span>
             </button>

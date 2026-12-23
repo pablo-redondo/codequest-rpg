@@ -37,6 +37,8 @@ hasta llegar al estado actual:
 5. **Calidad**: CI, code-splitting, este README, despliegue.
 6. **Rediseño**: un día en seis franjas y un mundo isométrico dibujado con
    código, sin imágenes.
+7. **Adaptación a cada dispositivo**: revisión de las ocho pantallas en ocho
+   tamaños, del móvil de 320 px al monitor ultrapanorámico.
 
 ### Cómo jugar
 
@@ -58,9 +60,35 @@ sintaxis real (CodeMirror), no es un `<textarea>`.
 - **Racha y pistas**: encadenar victorias a la primera da más oro. El oro compra
   pistas, que se abaratan con cada fallo hasta salir gratis.
 
+- **Atajos**: `Ctrl`+`Enter` (`⌘`+`Enter` en Mac) ataca desde el editor. En
+  pantallas táctiles hay una fila de símbolos (`{ } ( ) =`…) para no buscarlos
+  en el teclado del móvil.
+
 **Demo en vivo**: [codequest.pablo-redondo.dev](https://codequest.pablo-redondo.dev),
 desplegada en Cloudflare en cada push a `main` (ver
 [CI/CD y despliegue](#cicd-y-despliegue)).
+
+### Diseño
+
+| Mapa | Combate | Móvil |
+|---|---|---|
+| ![Mapa: seis franjas de cielo, del amanecer a la noche](docs/media/mapa.webp) | ![Combate: el enemigo a la izquierda y el editor a la derecha](docs/media/combate.webp) | ![El mismo combate en un móvil](docs/media/movil.webp) |
+
+El viaje dura un día: cada zona es una hora, y de esa hora salen el cielo, el
+sol y todos los colores de su interfaz. Los escenarios y los enemigos son SVG
+calculado por un motor isométrico propio, sin una sola imagen.
+
+- **Cada caso de prueba es un trozo del enemigo.** Se rompe cuando lo superas, y
+  la barra de vida tiene un bloque por caso.
+- **El combate cambia de forma según la pantalla**: dos columnas en escritorio y
+  con el móvil tumbado; en vertical, el enemigo se aparta a un lado para que
+  quepan el enunciado y el editor.
+- **La interfaz crece con el monitor** mediante un tamaño raíz fluido.
+- **Accesible**: sin fallos de axe-core (WCAG 2.2 AA) en las ocho pantallas,
+  manejable con teclado y respetuoso con `prefers-reduced-motion`.
+
+Las reglas, los puntos de corte y el porqué de cada decisión están en
+[docs/DESIGN.md](docs/DESIGN.md).
 
 ### Arquitectura
 
@@ -175,8 +203,8 @@ reto. Resultado medido en este repo:
 | Chunk de CodeMirror | *(incluido arriba)* | 518.70 kB (174.37 kB gzip), diferido |
 
 **~70% menos JS** en la carga inicial (title/mapa). La tabla mide ese cambio;
-con los gráficos del rediseño, el bundle inicial está hoy en 244.11 kB
-(78.87 kB gzip). El chunk de CodeMirror
+con los gráficos del rediseño, el bundle inicial está hoy en 246.34 kB
+(79.69 kB gzip). El chunk de CodeMirror
 sigue pesando lo que pesa un editor de código real — ver limitaciones abajo.
 
 ### Qué haría diferente si lo rehiciera hoy
@@ -220,7 +248,7 @@ pnpm preview       # sirve el build de producción localmente
 pnpm lint          # ESLint
 pnpm exec tsc --noEmit   # typecheck
 pnpm test          # Vitest (lógica de negocio, sin navegador)
-pnpm test:e2e      # build + Playwright, flujo completo real
+pnpm test:e2e      # build + Playwright: partida completa y maquetación en 8 dispositivos
 ```
 
 ### CI/CD y despliegue
@@ -283,7 +311,10 @@ src/
 └── utils/
     ├── format.ts
     └── loot.ts
+docs/
+└── DESIGN.md                 # sistema de diseño y adaptación a cada dispositivo
 e2e/
+├── layout.mjs                # Playwright: 8 pantallas en 8 dispositivos
 └── game-flow.mjs             # Playwright: dos zonas completas, un duelo y el progreso tras recargar
 .github/workflows/
 └── ci.yml
@@ -314,6 +345,8 @@ phases — never leaving the game broken mid-step — up to its current state:
 5. **Polish**: CI, code-splitting, this README, deployment.
 6. **Redesign**: a day in six bands and an isometric world drawn in code, with
    no image files.
+7. **Fitting every device**: a review of all eight screens at eight sizes, from a
+   320px phone to an ultrawide monitor.
 
 ### How to play
 
@@ -335,9 +368,35 @@ highlighting (CodeMirror) — it's not a plain `<textarea>`.
 - **Streaks and hints**: consecutive first-try wins pay extra gold. Gold buys
   hints, and every miss makes them cheaper until they're free.
 
+- **Shortcuts**: `Ctrl`+`Enter` (`⌘`+`Enter` on Mac) attacks from the editor.
+  Touch screens get a row of symbols (`{ } ( ) =`…), so you don't have to hunt
+  for them on a phone keyboard.
+
 **Live demo**: [codequest.pablo-redondo.dev](https://codequest.pablo-redondo.dev),
 deployed to Cloudflare on every push to `main` (see
 [CI/CD & deployment](#cicd--deployment)).
+
+### Design
+
+| Map | Combat | Phone |
+|---|---|---|
+| ![Map: six bands of sky, from dawn to night](docs/media/mapa.webp) | ![Combat: enemy on the left, editor on the right](docs/media/combate.webp) | ![The same fight on a phone](docs/media/movil.webp) |
+
+The journey lasts one day: each zone is an hour, and that hour sets the sky, the
+sun and every color in its interface. Scenery and enemies are SVG computed by a
+custom isometric engine, with no image files.
+
+- **Every test case is a piece of the enemy.** It breaks off when you pass it,
+  and the health bar has one block per case.
+- **Combat changes shape with the screen**: two columns on desktop and on a
+  phone held sideways; in portrait, the enemy moves aside so the brief and the
+  editor both fit.
+- **The interface grows with the monitor** through a fluid root size.
+- **Accessible**: no axe-core failures (WCAG 2.2 AA) on any of the eight
+  screens, keyboard-friendly, and respectful of `prefers-reduced-motion`.
+
+The rules, breakpoints and reasoning live in [docs/DESIGN.md](docs/DESIGN.md)
+(in Spanish).
 
 ### Architecture
 
@@ -453,8 +512,8 @@ a challenge. Measured result in this repo:
 | CodeMirror chunk | *(included above)* | 518.70 kB (174.37 kB gzip), deferred |
 
 **~70% less JS** on the initial load (title/map). The table measures that
-change; with the redesign's graphics, the initial bundle is now 244.11 kB
-(78.87 kB gzip). The CodeMirror chunk still
+change; with the redesign's graphics, the initial bundle is now 246.34 kB
+(79.69 kB gzip). The CodeMirror chunk still
 weighs what a real code editor weighs — see limitations below.
 
 ### What I'd do differently today
@@ -497,7 +556,7 @@ pnpm preview       # serve the production build locally
 pnpm lint          # ESLint
 pnpm exec tsc --noEmit   # typecheck
 pnpm test          # Vitest (business logic, no browser)
-pnpm test:e2e      # build + Playwright, real full flow
+pnpm test:e2e      # build + Playwright: full playthrough and layout on 8 devices
 ```
 
 ### CI/CD & deployment

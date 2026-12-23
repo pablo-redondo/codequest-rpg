@@ -18,6 +18,8 @@ import type { ChallengeResult, CodeChallenge } from '../../types/challenge';
 import type { Spell } from '../../types/spell';
 import type { Zone } from '../../types/zone';
 
+const ATTACK_KEYS = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘ ↵' : 'Ctrl ↵';
+
 export function ChallengeScreen() {
   const zone = useCurrentZone();
   const challenge = useCurrentChallenge();
@@ -86,6 +88,7 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
   const effectiveTimeoutMs = extendedTimeout ? DEFAULT_TIMEOUT_MS * 1.5 : DEFAULT_TIMEOUT_MS;
 
   async function handleAttack() {
+    if (isRunning || diagnosing || status === 'pass') return;
     playClick(soundEnabled);
     if (code.trim() === challenge.starterCode.trim()) {
       setSpeech(UNTOUCHED);
@@ -111,6 +114,7 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
     } else {
       playMiss(soundEnabled);
       setMisses((n) => n + 1);
+      requestAnimationFrame(() => document.querySelector('.case-fail')?.scrollIntoView({ block: 'nearest' }));
     }
   }
 
@@ -204,7 +208,20 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
       </EnemyStage>
 
       <section className="workbench" aria-label="Tu código">
-        <CodeEditor zoneId={zone.id} value={code} onChange={setCode} readOnly={isRunning || status === 'pass'} />
+        <CodeEditor
+          zoneId={zone.id}
+          value={code}
+          onChange={setCode}
+          readOnly={isRunning || status === 'pass'}
+          file={`${challenge.functionName}.js`}
+          onSubmit={handleAttack}
+        >
+          {code !== challenge.starterCode && status !== 'pass' && (
+            <button className="editor-action" disabled={isRunning} onClick={() => setCode(challenge.starterCode)}>
+              <Icon name="reset" /> Empezar de nuevo
+            </button>
+          )}
+        </CodeEditor>
 
         <TestCasesPanel
           functionName={challenge.functionName}
@@ -258,6 +275,7 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
               {streak > 1 && <span className="streak">Racha de {streak}</span>}
               <button className="btn-primary action-button" onClick={handleAttack} disabled={isRunning || diagnosing}>
                 {isRunning ? 'Atacando…' : 'Atacar'}
+                {!isRunning && <kbd aria-hidden="true">{ATTACK_KEYS}</kbd>}
               </button>
             </div>
           )}

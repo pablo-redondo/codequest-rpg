@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { nextDuel, useGameStore, useCurrentZone } from '../store/gameStore';
 import { atmosphereOf, atmosphereVars } from '../data/atmospheres';
 import { CONCEPT_META } from '../data/spells';
@@ -17,6 +17,8 @@ const CONFETTI = Array.from({ length: 18 }, (_, i) => ({
   '--hue': ['#ff4d6a', '#ffd23f', '#4dc7f5', '#ffffff', '#8a4fe0'][i % 5],
 }));
 
+const SITE = 'https://codequest.pablo-redondo.dev/';
+
 export function ResultsScreen() {
   const zone = useCurrentZone();
   const session = useGameStore((state) => state.session);
@@ -30,11 +32,26 @@ export function ResultsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- suena una sola vez al entrar a resultados, no en cada cambio de soundEnabled
   }, []);
 
+  const [copied, setCopied] = useState(false);
+
   if (!zone) return null;
 
   const beaten = zone.challenges.filter((c) => foes[c.id]?.beaten);
   const flawless = zone.challenges.every((c) => foes[c.id]?.beaten && foes[c.id].misses === 0);
   const duel = nextDuel(zone, foes);
+
+  const share = async () => {
+    const data = { text: `He superado ${zone.name} en CodeQuest escribiendo JavaScript de verdad.`, url: SITE };
+    try {
+      if (navigator.share) await navigator.share(data);
+      else {
+        await navigator.clipboard.writeText(`${data.text} ${data.url}`);
+        setCopied(true);
+      }
+    } catch {
+      // Cancelar el menú de compartir no es un error.
+    }
+  };
 
   return (
     <main className="screen results-screen" style={atmosphereVars(zone.id)}>
@@ -85,16 +102,22 @@ export function ResultsScreen() {
           </p>
         )}
 
-        <button
-          className="btn-primary"
-          onClick={() => {
-            playClick(soundEnabled);
-            withTransition(goToWorld);
-          }}
-        >
-          Volver al mapa
-          <Icon name="arrow" />
-        </button>
+        <div className="results-actions">
+          <button
+            className="btn-primary"
+            onClick={() => {
+              playClick(soundEnabled);
+              withTransition(goToWorld);
+            }}
+          >
+            Volver al mapa
+            <Icon name="arrow" />
+          </button>
+          <button className="btn-quiet" onClick={share}>
+            <Icon name={copied ? 'check' : 'share'} />
+            <span role="status">{copied ? 'Copiado' : 'Compartir'}</span>
+          </button>
+        </div>
       </div>
     </main>
   );

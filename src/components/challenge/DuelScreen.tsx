@@ -111,7 +111,7 @@ function DuelRunner({ zone, challenge, code }: { zone: Zone; challenge: CodeChal
       </EnemyStage>
 
       <section className="workbench" aria-label="Duelo">
-        <CodeEditor zoneId={zone.id} value={DUELS[challenge.id].code} label="Código del enemigo" />
+        <CodeEditor zoneId={zone.id} value={DUELS[challenge.id].code} label="Código del enemigo" file={`${challenge.functionName}.copia.js`} />
 
         {trials.length > 0 && (
           <ol className="trials" aria-label="Pruebas" aria-live="polite">
