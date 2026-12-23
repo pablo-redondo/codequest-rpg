@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FLAWLESS_BONUS_XP, useGameStore } from './gameStore';
+import { FLAWLESS_BONUS_XP, hintPrice, useGameStore } from './gameStore';
 import { zones } from '../data/zones';
 import type { ChallengeResult } from '../types/challenge';
 
@@ -34,9 +34,10 @@ function resetStore() {
   localStorage.clear();
   useGameStore.setState({
     screen: 'title',
-    player: { level: 1, xp: 0, gold: 0, inventory: [] },
+    player: { level: 1, xp: 0, gold: 0, inventory: [], streak: 0 },
     challenge: { currentZoneId: null, challengeIndex: 0 },
-    session: { sessionCorrect: 0, sessionXP: 0, challengeAttempts: 0, zoneFlawless: true },
+    session: { sessionXP: 0 },
+    foes: {},
     skills: { masteryByConcept: { ...emptyMastery }, unlockedSpells: [] },
     settings: { soundEnabled: false },
   });
@@ -52,16 +53,6 @@ function failResult(): ChallengeResult {
   return { outcome: 'fail', cases: [], durationMs: 1 };
 }
 
-/**
- * Repite el PRIMER reto de 'logica' (golem-de-piedra) sin avanzar de reto:
- * startZone siempre resetea challengeIndex a 0. Útil para probar idempotencia
- * de desbloqueo, no para probar alcanzabilidad sin repetir zona (ver clearZone).
- */
-function grindLogicaOnce() {
-  useGameStore.getState().startZone('logica');
-  useGameStore.getState().applyChallengeResult(passResult());
-}
-
 describe('startZone', () => {
   it('moves to the challenge screen and resets the challenge/session state', () => {
     useGameStore.getState().startZone('bucles');
@@ -69,12 +60,7 @@ describe('startZone', () => {
 
     expect(state.screen).toBe('challenge');
     expect(state.challenge).toEqual({ currentZoneId: 'bucles', challengeIndex: 0 });
-    expect(state.session).toEqual({
-      sessionCorrect: 0,
-      sessionXP: 0,
-      challengeAttempts: 0,
-      zoneFlawless: true,
-    });
+    expect(state.session).toEqual({ sessionXP: 0 });
   });
 });
 
@@ -89,23 +75,25 @@ describe('applyChallengeResult', () => {
 
     expect(state.player.xp).toBe(expectedXp);
     expect(state.player.gold).toBe(reward.rewardGold);
-    expect(state.session.sessionCorrect).toBe(1);
     expect(state.session.sessionXP).toBe(expectedXp);
   });
 
-  it('does not award xp/gold, increments challengeAttempts and clears zoneFlawless on fail/error/timeout', () => {
+  it('does not award xp/gold, counts the miss on fail/runtime error/timeout, but not on code that never ran', () => {
     useGameStore.getState().startZone('logica');
 
     useGameStore.getState().applyChallengeResult(failResult());
-    useGameStore.getState().applyChallengeResult({ outcome: 'error', cases: [], durationMs: 1 });
+    useGameStore.getState().applyChallengeResult({ outcome: 'error', cases: [], durationMs: 1 }); // errata
+    useGameStore.getState().applyChallengeResult({
+      outcome: 'error',
+      cases: [{ passed: false, expected: 1, actual: 'boom', errored: true }],
+      durationMs: 1,
+    });
     useGameStore.getState().applyChallengeResult({ outcome: 'timeout', cases: [], durationMs: 1 });
     const state = useGameStore.getState();
 
     expect(state.player.xp).toBe(0);
     expect(state.player.gold).toBe(0);
-    expect(state.session.sessionCorrect).toBe(0);
-    expect(state.session.challengeAttempts).toBe(3);
-    expect(state.session.zoneFlawless).toBe(false);
+    expect(state.foes['golem-de-piedra']).toEqual({ misses: 3, beaten: false });
   });
 
   it('returns null and applies nothing when there is no active challenge', () => {
@@ -116,7 +104,7 @@ describe('applyChallengeResult', () => {
   });
 
   it('levels up and carries over the xp overflow once the threshold is reached', () => {
-    useGameStore.setState({ player: { level: 1, xp: 90, gold: 0, inventory: [] } });
+    useGameStore.setState({ player: { level: 1, xp: 90, gold: 0, inventory: [], streak: 0 } });
     // flawless: rewardXp 40 + bonus 20 = 60 -> 90+60=150 >= 100
     useGameStore.getState().startZone('logica');
 
@@ -135,7 +123,7 @@ describe('applyChallengeResult', () => {
       const outcome = useGameStore.getState().applyChallengeResult(passResult());
       const state = useGameStore.getState();
 
-      expect(outcome).toEqual({ flawless: true, xpGained: reward.rewardXp + FLAWLESS_BONUS_XP });
+      expect(outcome).toMatchObject({ flawless: true, xpGained: reward.rewardXp + FLAWLESS_BONUS_XP });
       expect(state.player.xp).toBe(reward.rewardXp + FLAWLESS_BONUS_XP);
       expect(state.session.sessionXP).toBe(reward.rewardXp + FLAWLESS_BONUS_XP);
     });
@@ -147,7 +135,7 @@ describe('applyChallengeResult', () => {
       useGameStore.getState().applyChallengeResult(failResult());
       const outcome = useGameStore.getState().applyChallengeResult(passResult());
 
-      expect(outcome).toEqual({ flawless: false, xpGained: reward.rewardXp });
+      expect(outcome).toMatchObject({ flawless: false, xpGained: reward.rewardXp });
       expect(useGameStore.getState().player.xp).toBe(reward.rewardXp);
     });
   });
@@ -217,10 +205,8 @@ describe('applyChallengeResult', () => {
     });
 
     it('does not re-add an already-unlocked spell to unlockedSpells', () => {
-      grindLogicaOnce();
-      grindLogicaOnce();
-      grindLogicaOnce();
-      grindLogicaOnce(); // una cuarta vez, ya desbloqueado
+      clearZone('logica');
+      clearZone('logica');
 
       const unlocked = useGameStore.getState().skills.unlockedSpells;
       expect(unlocked.filter((id) => id === 'vision-logica')).toHaveLength(1);
@@ -229,7 +215,7 @@ describe('applyChallengeResult', () => {
 });
 
 describe('nextChallenge', () => {
-  it('advances challengeIndex within the zone and resets challengeAttempts', () => {
+  it('advances challengeIndex within the zone ', () => {
     useGameStore.getState().startZone('bucles');
     useGameStore.getState().applyChallengeResult(failResult());
     useGameStore.getState().applyChallengeResult(passResult());
@@ -239,7 +225,6 @@ describe('nextChallenge', () => {
 
     expect(state.screen).toBe('challenge');
     expect(state.challenge.challengeIndex).toBe(1);
-    expect(state.session.challengeAttempts).toBe(0);
   });
 
   it('awards loot and moves to results after the last challenge of the zone', () => {
@@ -301,5 +286,86 @@ describe('settings', () => {
     const stored = JSON.parse(localStorage.getItem('codequest-player-progress')!);
 
     expect(stored.state.settings).toEqual({ soundEnabled: true });
+  });
+});
+
+describe('progreso por enemigo', () => {
+  const state = () => useGameStore.getState();
+
+  it('retoma la zona en el primer enemigo que queda en pie', () => {
+    state().startZone('logica');
+    state().applyChallengeResult(passResult());
+    state().goToWorld();
+    state().startZone('logica');
+
+    expect(state().challenge.challengeIndex).toBe(1);
+  });
+
+  it('salir y volver no borra los fallos ni regala el bonus', () => {
+    state().startZone('logica');
+    state().applyChallengeResult(failResult());
+    state().goToWorld();
+    state().startZone('logica');
+
+    expect(state().applyChallengeResult(passResult())?.flawless).toBe(false);
+  });
+
+  it('repetir un combate ganado da la recompensa de práctica y no sube maestría', () => {
+    state().startZone('logica', 0);
+    state().applyChallengeResult(passResult());
+    state().startZone('logica', 0);
+
+    expect(state().applyChallengeResult(passResult())).toMatchObject({ flawless: false, xpGained: 10, goldGained: 5 });
+    expect(state().skills.masteryByConcept.conditionals).toBe(1);
+  });
+
+  it('la racha suma oro, se corta al fallar y no depende de repeticiones', () => {
+    state().startZone('logica');
+    expect(state().applyChallengeResult(passResult())?.goldGained).toBe(15);
+    state().nextChallenge();
+    expect(state().applyChallengeResult(passResult())).toMatchObject({ goldGained: 20, streak: 2 });
+
+    state().applyChallengeResult(failResult()); // ya vencido: no cuenta
+    expect(state().player.streak).toBe(2);
+    state().nextChallenge();
+    state().applyChallengeResult(failResult());
+    expect(state().player.streak).toBe(0);
+  });
+
+  it('avisa de los hechizos y niveles nuevos', () => {
+    state().startZone('recursion');
+    expect(state().applyChallengeResult(passResult())).toMatchObject({ level: null, spells: [] });
+    state().nextChallenge();
+    const victory = state().applyChallengeResult(passResult());
+    expect(victory?.level).toBe(2);
+    expect(victory?.spells.map((s) => s.id)).toEqual(['eco-recursivo']);
+  });
+
+  it('el duelo exige haber vencido antes y solo se cobra una vez', () => {
+    state().startDuel('golem-de-piedra');
+    expect(state().screen).toBe('title');
+
+    state().startZone('logica');
+    state().applyChallengeResult(passResult(), 'mi código');
+    state().startDuel('golem-de-piedra');
+    expect(state().screen).toBe('duel');
+    expect(state().winDuel(2)).toEqual({ xp: 20, gold: 30 });
+    expect(state().winDuel(0)).toEqual({ xp: 0, gold: 0 });
+  });
+
+  it('las pistas cuestan oro y los fallos las abaratan hasta salir gratis', () => {
+    expect([hintPrice(0, 0), hintPrice(1, 0), hintPrice(0, 1), hintPrice(0, 2)]).toEqual([10, 20, 5, 0]);
+    expect(state().buyHint(10)).toBe(false);
+    expect(state().buyHint(0)).toBe(true);
+  });
+
+  it('una partida guardada antes de existir la racha se carga completa', async () => {
+    localStorage.setItem(
+      'codequest-player-progress',
+      JSON.stringify({ state: { player: { level: 3, xp: 5, gold: 9, inventory: ['x'] } }, version: 0 }),
+    );
+    await useGameStore.persist.rehydrate();
+    expect(state().player).toEqual({ level: 3, xp: 5, gold: 9, inventory: ['x'], streak: 0 });
+    expect(state().foes).toEqual({});
   });
 });

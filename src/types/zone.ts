@@ -10,4 +10,4 @@ export interface Zone {
   challenges: CodeChallenge[];
 }
 
-export type Screen = 'title' | 'world' | 'challenge' | 'results';
+export type Screen = 'title' | 'world' | 'challenge' | 'duel' | 'results';

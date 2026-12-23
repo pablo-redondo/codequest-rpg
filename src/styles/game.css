@@ -1118,6 +1118,227 @@ svg {
   color: var(--accent);
 }
 
+/* ---------- La voz del enemigo ---------- */
+
+.speech {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  max-width: min(27em, 100%);
+  margin-top: 14px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--on-sky);
+  color: var(--sky);
+  font-weight: 700;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  transform-origin: 40px 100%;
+  animation: pop 0.35s var(--ease);
+  z-index: 1;
+}
+
+.speech::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 36px;
+  border: 11px solid transparent;
+  border-width: 13px 20px 0 0;
+  border-top-color: var(--on-sky);
+}
+
+.streak {
+  margin-left: auto;
+  font-family: var(--display);
+  font-weight: 800;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.streak + .action-button {
+  margin-left: 0;
+}
+
+.feedback-taunt {
+  display: none;
+  font-weight: 700;
+}
+
+.feedback-news {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.feedback-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ---------- Duelo ---------- */
+
+.trials {
+  flex: 0 1 auto;
+  min-height: 48px;
+  max-height: 11em;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.trial {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+}
+
+.trial code {
+  font-family: var(--code);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--accent) 55%, #fff);
+}
+
+.trial > code {
+  flex: 1 1 14em;
+}
+
+.trial-broken,
+.trial-broken code {
+  color: #5ff0a0;
+  font-weight: 700;
+}
+
+.duel-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.duel-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--code);
+  font-size: 0.9375rem;
+}
+
+.duel-call input {
+  flex: 1 1 9em;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--paper);
+  color: #1c0b33;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.duel-call input::placeholder {
+  color: #756a92;
+}
+
+.duel-note {
+  grid-column: 1 / -1;
+}
+
+.duel-problem {
+  color: #ffb3bf;
+  font-weight: 600;
+}
+
+/* ---------- Bestiario ---------- */
+
+.bestiary-count {
+  color: #cfc4f2;
+  font-family: var(--body);
+  font-weight: 500;
+  margin-left: 6px;
+}
+
+.bestiary {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.beast {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 12%;
+  background: var(--sky);
+}
+
+.beast .creature {
+  width: 100%;
+  height: 100%;
+}
+
+.beast[aria-pressed='true'] {
+  outline: 3px solid var(--gold);
+}
+
+.beast-unknown {
+  background: var(--night-up);
+  cursor: default;
+}
+
+.beast-unknown .creature {
+  filter: brightness(0);
+  opacity: 0.45;
+}
+
+.beast-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 3px;
+  background: var(--gold);
+  color: var(--night);
+  font-size: 0.8125rem;
+}
+
+.beast-detail {
+  margin-top: 14px;
+}
+
+.beast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.results-duel {
+  max-width: 30em;
+  font-size: 1.0625rem;
+}
+
+@media (max-width: 899px) {
+  .streak { margin: 0; }
+  .feedback-taunt { display: block; }
+  .is-won .mission p { display: none; }
+  .duel-screen .code-editor { height: 270px; }
+}
+
+@media (max-width: 560px) {
+  .feedback-actions { flex: 1 1 100%; }
+  .feedback-actions .btn-primary { flex: 1; min-width: 0; padding-inline: 0.8em; font-size: 1rem; }
+  .duel-form { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-height: 520px) {
+  .results-duel { display: none; }
+}
+
 @media (max-width: 899px) {
   .challenge-screen {
     display: block;
@@ -1270,6 +1491,13 @@ svg {
   .results-art { order: 0; height: 36dvh; }
   .results-screen .stars { left: 0; bottom: 58%; }
   .results-screen .sun { top: 22%; left: 74%; }
+}
+
+@media (max-aspect-ratio: 1/1) and (max-height: 760px) {
+  .results-loot { display: none; }
+  .results-art { height: 28dvh; }
+  .results-text { gap: 14px; }
+  .results-duel { font-size: 0.9375rem; line-height: 1.35; }
 }
 
 @media (max-height: 520px) {

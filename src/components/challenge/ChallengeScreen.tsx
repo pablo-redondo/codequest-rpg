@@ -1,11 +1,14 @@
-import { useState } from 'react';
-import { useCurrentChallenge, useCurrentZone, useGameStore } from '../../store/gameStore';
+import { useEffect, useRef, useState } from 'react';
+import { hintPrice, useCurrentChallenge, useCurrentZone, useGameStore, type Victory } from '../../store/gameStore';
 import { DEFAULT_TIMEOUT_MS, runChallenge } from '../../lib/codeRunner';
 import { spells } from '../../data/spells';
-import { playClick, playPass } from '../../lib/sfx';
+import { playClick, playMiss, playPass } from '../../lib/sfx';
 import { withTransition } from '../../lib/transition';
 import { atmosphereVars } from '../../data/atmospheres';
 import { formatValue } from '../../utils/format';
+import { tauntFor, UNTOUCHED } from '../../lib/taunt';
+import { VOICES } from '../../data/voices';
+import { Icon } from '../Icon';
 import { EnemyStage } from './EnemyStage';
 import { CodeEditor } from './CodeEditor';
 import { TestCasesPanel } from './TestCasesPanel';
@@ -36,6 +39,11 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
   const challengeIndex = useGameStore((state) => state.challenge.challengeIndex);
   const unlockedSpellIds = useGameStore((state) => state.skills.unlockedSpells);
   const applyChallengeResult = useGameStore((state) => state.applyChallengeResult);
+  const startDuel = useGameStore((state) => state.startDuel);
+  const buyHint = useGameStore((state) => state.buyHint);
+  const gold = useGameStore((state) => state.player.gold);
+  const streak = useGameStore((state) => state.player.streak);
+  const duelWon = useGameStore((state) => state.foes[challenge.id]?.duelWon);
   const goToWorld = useGameStore((state) => state.goToWorld);
   const nextChallenge = useGameStore((state) => state.nextChallenge);
   const soundEnabled = useGameStore((state) => state.settings.soundEnabled);
@@ -43,7 +51,18 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
   const [code, setCode] = useState(challenge.starterCode);
   const [status, setStatus] = useState<ChallengeStatus>('idle');
   const [result, setResult] = useState<ChallengeResult | null>(null);
-  const [passInfo, setPassInfo] = useState<{ flawless: boolean; xpGained: number } | null>(null);
+  const [victory, setVictory] = useState<Victory | null>(null);
+  const [speech, setSpeech] = useState(VOICES[challenge.id].intro);
+
+  // Si el jugador se marcha mientras su código se ejecuta, el resultado se
+  // descarta: la store ya puede estar en otro enemigo.
+  const present = useRef(true);
+  useEffect(() => {
+    present.current = true;
+    return () => {
+      present.current = false;
+    };
+  }, []);
 
   // El enemigo conserva los trozos rotos mientras se ejecuta el siguiente ataque.
   const [broken, setBroken] = useState<number[]>([]);
@@ -55,25 +74,34 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
   const [usedSpellIds, setUsedSpellIds] = useState<Set<string>>(new Set());
   const [extendedTimeout, setExtendedTimeout] = useState(false);
   const [revealedHiddenIndices, setRevealedHiddenIndices] = useState<number[]>([]);
+  const [hintsBought, setHintsBought] = useState(0);
   const [hintMessage, setHintMessage] = useState<string | null>(null);
   const [diagnosing, setDiagnosing] = useState(false);
 
   const isRunning = status === 'running';
+  const hints = challenge.hints ?? [];
+  const price = hintPrice(hintsBought, misses);
   const isLastChallenge = challengeIndex + 1 >= zone.challenges.length;
   const unlockedSpells = spells.filter((spell) => unlockedSpellIds.includes(spell.id));
   const effectiveTimeoutMs = extendedTimeout ? DEFAULT_TIMEOUT_MS * 1.5 : DEFAULT_TIMEOUT_MS;
 
   async function handleAttack() {
     playClick(soundEnabled);
+    if (code.trim() === challenge.starterCode.trim()) {
+      setSpeech(UNTOUCHED);
+      window.scrollTo({ top: 0 });
+      return;
+    }
     setStatus('running');
     setResult(null);
-    setPassInfo(null);
 
     const outcome = await runChallenge(code, challenge, { timeoutMs: effectiveTimeoutMs });
+    if (!present.current) return;
 
     setResult(outcome);
+    setSpeech(tauntFor(challenge, outcome));
     setStatus(outcome.outcome);
-    setPassInfo(applyChallengeResult(outcome));
+    setVictory(applyChallengeResult(outcome, code));
     setBroken(outcome.cases.flatMap((c, i) => (c.passed ? [i] : [])));
     // Mismo momento en que el enemigo revienta en pantalla.
     if (outcome.outcome === 'pass') {
@@ -81,8 +109,16 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
       // En móvil el enemigo queda por encima del editor: que se vea reventar.
       window.scrollTo({ top: 0 });
     } else {
+      playMiss(soundEnabled);
       setMisses((n) => n + 1);
     }
+  }
+
+  function handleHint() {
+    playClick(soundEnabled);
+    if (!buyHint(price)) return;
+    setHintMessage(hints[hintsBought]);
+    setHintsBought((n) => n + 1);
   }
 
   function markUsed(spellId: string) {
@@ -101,6 +137,7 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
         // llama a applyChallengeResult, así no cuenta como intento.
         setDiagnosing(true);
         const dryRun = await runChallenge(code, challenge, { timeoutMs: effectiveTimeoutMs });
+        if (!present.current) return;
         setDiagnosing(false);
 
         const firstFailureIndex = dryRun.cases.findIndex((c) => !c.passed);
@@ -147,20 +184,24 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
   }
 
   return (
-    <main className="screen challenge-screen" style={atmosphereVars(zone.id)}>
+    <main className={`screen challenge-screen${status === 'pass' ? ' is-won' : ''}`} style={atmosphereVars(zone.id)}>
       <EnemyStage
         zone={zone}
         challenge={challenge}
-        challengeIndex={challengeIndex}
+        label={`${challengeIndex + 1} de ${zone.challenges.length}`}
+        speech={speech}
         broken={broken}
         highlighted={highlighted}
         misses={misses}
-        reward={status === 'pass' && passInfo ? { xp: passInfo.xpGained, gold: challenge.rewardGold } : null}
+        reward={status === 'pass' && victory ? { xp: victory.xpGained, gold: victory.goldGained } : null}
         onLeave={() => {
           playClick(soundEnabled);
           withTransition(goToWorld);
         }}
-      />
+      >
+        <p className="mission-prompt">{challenge.prompt}</p>
+        <p className="mission-concept">{challenge.conceptExplanation}</p>
+      </EnemyStage>
 
       <section className="workbench" aria-label="Tu código">
         <CodeEditor zoneId={zone.id} value={code} onChange={setCode} readOnly={isRunning || status === 'pass'} />
@@ -183,12 +224,21 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
           <FeedbackArea
             status={status}
             result={result}
-            flawless={passInfo?.flawless ?? false}
+            victory={victory}
+            taunt={speech}
             isLastChallenge={isLastChallenge}
             onNext={() => {
               playClick(soundEnabled);
               withTransition(nextChallenge);
             }}
+            onDuel={
+              duelWon
+                ? undefined
+                : () => {
+                    playClick(soundEnabled);
+                    withTransition(() => startDuel(challenge.id));
+                  }
+            }
           />
           {status !== 'pass' && (
             <div className="dock-actions">
@@ -197,7 +247,15 @@ function ChallengeRunner({ zone, challenge }: ChallengeRunnerProps) {
                 usedSpellIds={usedSpellIds}
                 disabled={isRunning || diagnosing}
                 onCast={handleCastSpell}
-              />
+              >
+                {hintsBought < hints.length && (
+                  <button className="spell-btn" disabled={isRunning || gold < price} onClick={handleHint}>
+                    <Icon name="bulb" />
+                    {price === 0 ? 'Pista gratis' : `Pista por ${price} de oro`}
+                  </button>
+                )}
+              </SpellBar>
+              {streak > 1 && <span className="streak">Racha de {streak}</span>}
               <button className="btn-primary action-button" onClick={handleAttack} disabled={isRunning || diagnosing}>
                 {isRunning ? 'Atacando…' : 'Atacar'}
               </button>

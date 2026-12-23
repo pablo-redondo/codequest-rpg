@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Spell } from '../../types/spell';
 import { Icon, type IconName } from '../Icon';
 
@@ -7,13 +8,14 @@ interface SpellBarProps {
   usedSpellIds: Set<string>;
   disabled: boolean;
   onCast: (spell: Spell) => void;
+  /** Otras ayudas que van en la misma fila. */
+  children?: ReactNode;
 }
 
-export function SpellBar({ spells, usedSpellIds, disabled, onCast }: SpellBarProps) {
-  if (spells.length === 0) return null;
-
+export function SpellBar({ spells, usedSpellIds, disabled, onCast, children }: SpellBarProps) {
   return (
-    <div className="spell-bar" role="group" aria-label="Hechizos">
+    <div className="spell-bar" role="group" aria-label="Ayudas">
+      {children}
       {spells.map((spell) => (
         <button
           key={spell.id}
