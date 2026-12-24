@@ -377,6 +377,16 @@ svg {
   font-weight: 900;
   font-stretch: 120%;
   margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* En el móvil la barra ya va justa: ahí se queda solo el nombre. */
+.hud-logo img { display: none; }
+
+@media (min-width: 640px) {
+  .hud-logo img { display: block; }
 }
 
 .hud-level,

@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path fill="#ffe99a" d="M32 4 57 18.500 32 33 7 18.500z"/><path fill="#3a2496" d="M7 18.500 32 33v28L7 46.500z"/><path fill="#ffc22e" d="M57 18.500 32 33v28l25-14.500z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Un cubo al que le han arrancado una pieza: el anillo y la pieza suelta forman la Q -->
+  <clipPath id="m"><rect width="64" height="64" rx="14"/></clipPath>
+  <g clip-path="url(#m)">
+    <path fill="#231552" d="M0 0h64v64H0z"/>
+    <path fill="#c9b8ff" d="M7.35 17L29 4.5L50.65 17L38.53 24L29 18.5L19.47 24Z"/><path fill="#7a5cf0" d="M7.35 17L7.35 42L29 54.5L29 40.5L19.47 35L19.47 24Z"/><path fill="#ffffff" d="M50.65 17L50.65 42L29 54.5L29 40.5L38.53 35L38.53 24Z"/><path fill="#231552" d="M49.5 31.4L62.14 38.7L62.14 53.3L49.5 60.6L36.86 53.3L36.86 38.7Z"/><path fill="#ffe99a" d="M39.45 40.2L49.5 34.4L59.55 40.2L49.5 46Z"/><path fill="#d9741a" d="M39.45 40.2L39.45 51.8L49.5 57.6L49.5 46Z"/><path fill="#ffc22e" d="M59.55 40.2L59.55 51.8L49.5 57.6L49.5 46Z"/>
+  </g>
+</svg>
