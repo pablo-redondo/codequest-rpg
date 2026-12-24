@@ -54,7 +54,10 @@ export function WorldMap() {
   return (
     <main className="screen world-screen">
       <header className="bar hud">
-        <h1 className="hud-logo">CodeQuest</h1>
+        <h1 className="hud-logo">
+          <img src="/favicon.svg" alt="" width="32" height="32" />
+          CodeQuest
+        </h1>
         <div className="hud-level">
           <span>Nivel {player.level}</span>
           <span
