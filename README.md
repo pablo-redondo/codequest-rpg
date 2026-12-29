@@ -207,6 +207,19 @@ con los gráficos del rediseño, el bundle inicial está hoy en 246.34 kB
 (79.69 kB gzip). El chunk de CodeMirror
 sigue pesando lo que pesa un editor de código real — ver limitaciones abajo.
 
+### Cómo lo hice
+
+Dirigiendo a una IA, Claude, que por eso figura como coautor en los commits.
+
+- **Lo que decidí yo.** Qué se salvaba de la prueba de concepto inicial (la
+  ambientación y el mapa) y qué se tiraba (el trivial). Que se combatiera
+  escribiendo código de verdad, y reconstruirlo por fases, con el juego
+  funcionando al final de cada una.
+- **Lo que hizo la IA.** Proponer soluciones y escribir la mayor parte del código.
+- **Cómo lo comprobé.** Reviso cada cambio: si no entiendo por qué está una
+  línea, no se sube. En cada push corren typecheck, lint, Vitest y una partida
+  completa con Playwright.
+
 ### Qué haría diferente si lo rehiciera hoy
 
 Honestidad ante todo, incluso sobre las limitaciones que no arreglé:
@@ -515,6 +528,18 @@ a challenge. Measured result in this repo:
 change; with the redesign's graphics, the initial bundle is now 246.34 kB
 (79.69 kB gzip). The CodeMirror chunk still
 weighs what a real code editor weighs — see limitations below.
+
+### How I built it
+
+By directing an AI, Claude, which is why it's listed as a co-author in the commits.
+
+- **What I decided.** What to keep from the original proof of concept (the setting
+  and the map) and what to drop (the trivia). That combat would mean writing real
+  code, and rebuilding it in phases, with the game working at the end of each one.
+- **What the AI did.** Suggest solutions and write most of the code.
+- **How I checked it.** I review every change: if I don't understand why a line is
+  there, it doesn't go in. Every push runs typecheck, lint, Vitest and a full
+  playthrough with Playwright.
 
 ### What I'd do differently today
 
